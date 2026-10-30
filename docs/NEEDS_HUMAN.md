@@ -14,10 +14,8 @@ locally. Nothing was pushed or deployed.
 
 ## 2. Put M18 to M21 on the live app (https://santos-bh.vercel.app)
 1. Push the branch and merge it: `git push` (then merge on GitHub if you use a pull request).
-2. Run the one new migration on the cloud Supabase project. The cloud already has the first 11; only this one is new:
-   **supabase/migrations/20261031000000_bill_snapshot.sql** (monthly bills from the 1st, the month's split snapshot,
-   joiner bills). Use the Supabase SQL Editor (paste the file and run it), or `npx supabase db push`.
-   Without it, Utility Billing and the daily backup job will fail, because the new app code calls its functions.
+2. DONE 2026-10-30: **supabase/migrations/20261031000000_bill_snapshot.sql** was applied to the cloud project
+   (nohdaukwbvhenzoccjdt) through the Supabase MCP, as migration "bill_snapshot". The cloud now has all 12.
 3. Redeploy on Vercel (Deployments, the latest one, Redeploy). The password reset (api/admin/password) needs no new
    environment variable.
 4. Confirm with Mr. Santos the mid-month rule that was built as the default: a tenant who joins mid-month pays the
