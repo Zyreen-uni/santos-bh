@@ -1,4 +1,4 @@
-# Needs a human: the QA report is ready, and M18 to M21 need to go live
+# Needs a human: the QA report is ready, and M18 to M23 need to go live
 
 All modules, M0 to M23, are built, tested and reviewed (every reports/reviews/M*.md says VERDICT: PASS), and committed
 locally. Nothing was pushed or deployed.
