@@ -198,3 +198,21 @@ No React components and no e2e tests change in this module. Keep the 52 referenc
   Status cell is filled and the totals match the summary.
 - Prepared by: Gillado, Jhon Michael V., Back-End Developer. Submitted to: Castillo, Zyreen Mae M., Quality Assurance.
   Approved by: Mayores, Darylle F., Project Manager.
+
+## M22 Backup restore (NFR-005)
+Scope: api/cron/backup.ts, lib/, scripts/restore.mjs, tests/db, tests/unit, tests/catalog. No React or e2e changes.
+NFR-005 says records must survive a system failure, so a backup has to load back into a database.
+- The daily backup saves every table of the public schema (archived_photos was missing). A check fails when a table
+  in the database is not in the backup list.
+- scripts/restore.mjs, npm script "restore": `npm run restore -- <backup file> [--replace]` loads a backup file
+  (backups/santos-bh-<date>.json, downloaded from Vercel Blob) into the database in DATABASE_URL (the local Supabase
+  when it is not set). All or nothing in one transaction. While it loads, the app's triggers are off, so no history
+  log rows, joiner bills or guards run on restored rows; they are on again after. The ID counters and the receipt
+  number counter continue after the highest restored value.
+- It refuses, and changes nothing: a database that already has app data (unless --replace), a file with a table the
+  database does not have or a table that is not a list of rows, and profiles whose login is not in the database.
+- A table missing from the file (an older backup) is left empty and named in the output.
+- Checks: unit tests for the file checks and the load order (parents before children); integration tests that back
+  up the seeded local database through the real backup code, empty it, restore it, and find every row of every table
+  exactly as before; the counters and triggers work after; each refusal changes nothing.
+- Not covered (the human decides): the login accounts and the photos in Storage are not in the backup.

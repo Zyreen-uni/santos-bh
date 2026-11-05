@@ -2,6 +2,10 @@ import { readFileSync } from 'node:fs';
 import sharp from 'sharp';
 import { expect, type Page, type TestInfo } from '@playwright/test';
 
+// Today in Manila as the app writes it, such as "Nov 5", for things the tests do today (the sample data's own dates
+// stay fixed in the tests).
+export const todayShort = () => new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'Asia/Manila' });
+
 // Saves a full-page screenshot to reports/screens/<module id>/<name>-<laptop|tablet|phone>.png
 // for the reviewer to compare with the designs.
 export async function screen(page: Page, info: TestInfo, moduleId: string, name: string) {

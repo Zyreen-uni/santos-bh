@@ -174,4 +174,9 @@ export const META = {
   'BE-UT-048': ['NFR-002', 'M0', 'GET /api/<name> on the dev server.', 'The function runs.'],
   'BE-UT-049': ['NFR-002', 'M0', 'GET /api/missing.', '404.'],
   'BE-UT-050': ['NFR-002', 'M0', 'POST JSON to a function.', 'The function gets the body and the method.'],
+  'BE-UT-051': ['NFR-005', 'M22', 'A backup run, then a run where the payments table cannot be read.', 'Every table read in primary key order, archived_photos included; then 500 naming payments, no file saved or deleted.'],
+  'BE-UT-052': ['NFR-005', 'M22', 'A backup file with every table; an older file without archived_photos.', 'Accepted; the older file is accepted and archived_photos is named as missing.'],
+  'BE-UT-053': ['NFR-005', 'M22', 'A file that is not a backup, a table "guests", a table that is not a list, a row that is not a record.', 'Each refused with its reason.'],
+  'BE-UT-054': ['NFR-005', 'M22', 'The 16 tables and the foreign keys of the schema.', 'Every table once, each after the tables it refers to.'],
+  'BE-UT-055': ['NFR-005', 'M22', 'A table that refers to itself; two tables that refer to each other.', 'Loads; refused with "refer to each other in a loop".'],
 };

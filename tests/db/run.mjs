@@ -14,6 +14,7 @@ import { REFERENCE_IDS } from './reference-ids.mjs';
 import { rlsControlTests, rlsTests } from './rls.mjs';
 import { backendTests } from './backend.mjs';
 import { runApiTests } from './api.mjs';
+import { runRestoreTests } from './restore.mjs';
 
 const db = new pg.Client({ connectionString: process.env.DATABASE_URL || localSupabase().dbUrl });
 let passed = 0, failed = 0;
@@ -67,19 +68,18 @@ try {
 
 // The API functions against the real Auth and database (they cannot run inside the transaction above). They use
 // their own temporary accounts and remove them again.
+const record = async (c, fn) => {
+  const name = `${c.id} ${c.title}`;
+  const start = performance.now();
+  let error = null;
+  try { await fn(); passed++; console.log(`  pass  ${name}`); }
+  catch (e) { failed++; error = e.message; console.log(`  FAIL  ${name}\n        ${e.message}`); }
+  results.push({ id: c.id, title: name, status: error ? 'failed' : 'passed', durationMs: Math.round(performance.now() - start), error });
+};
 try {
-  await runApiTests({
-    db,
-    local: localSupabase(),
-    record: async (c, fn) => {
-      const name = `${c.id} ${c.title}`;
-      const start = performance.now();
-      let error = null;
-      try { await fn(); passed++; console.log(`  pass  ${name}`); }
-      catch (e) { failed++; error = e.message; console.log(`  FAIL  ${name}\n        ${e.message}`); }
-      results.push({ id: c.id, title: name, status: error ? 'failed' : 'passed', durationMs: Math.round(performance.now() - start), error });
-    },
-  });
+  await runApiTests({ db, local: localSupabase(), record });
+  // M22: a backup made by the real backup code loads back into the database (NFR-005).
+  await runRestoreTests({ db, local: localSupabase(), record });
 } catch (e) {
   failed++;
   results.push({ id: null, title: 'API tests setup', status: 'failed', durationMs: 0, error: e.message });

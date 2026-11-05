@@ -110,7 +110,7 @@ const scope = [
   para('Out of scope: the React screens and the end-to-end tests (the same requirements through the browser). Those are for QA system testing; the requirement coverage below names the requirements that only the front end shows.'),
   heading('Test environment', HeadingLevel.HEADING_2),
   bullet('Unit tests: Vitest in Node, with the Supabase client and Vercel Blob replaced by fakes, so every success and error path of each handler and helper runs (tests/unit).'),
-  bullet('Integration tests: the real local Supabase (Docker), every migration applied. The database tests run in one transaction and each is rolled back, so they never change the data (tests/db). The API tests call the real handlers with real logins on temporary accounts that are removed afterwards (tests/db/api.mjs).'),
+  bullet('Integration tests: the real local Supabase (Docker), every migration applied. The database tests run in one transaction and each is rolled back, so they never change the data (tests/db). The API tests call the real handlers with real logins on temporary accounts that are removed afterwards (tests/db/api.mjs). The restore tests back up the seeded database through the real backup code, load the file into an emptied database and compare every row, each in a transaction that is rolled back (tests/db/restore.mjs).'),
   bullet(`Machine: ${process.platform}, Node ${env.node}, PostgreSQL ${env.postgres}, Supabase CLI ${env.supabaseCli}.`),
 ];
 

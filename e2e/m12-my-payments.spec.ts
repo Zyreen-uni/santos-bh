@@ -1,6 +1,6 @@
 import type { Page, TestInfo } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { expectNoHorizontalScroll, login, restAsPageUser, samplePng, screen, storageUploadAsPageUser } from './helpers';
+import { expectNoHorizontalScroll, login, restAsPageUser, samplePng, screen, storageUploadAsPageUser, todayShort } from './helpers';
 
 // M12 My Payments (FR-008, FR-010). Flowchart page 12, design MyPay-A.
 
@@ -44,7 +44,7 @@ test('Rina submits a GCash proof: "Payment Proof Sent" and the bill is Pending',
   await screen(page, info, 'M12', 'proof-sent');
   await sent.getByRole('button', { name: 'OK' }).click();
   await expect(card).toContainText('Pending');
-  await expect(card).toContainText('Proof sent Oct');
+  await expect(card).toContainText(`Proof sent ${todayShort()}`);
   await expect(card.getByRole('button', { name: 'Submit GCash Proof' })).toHaveCount(0);
   await expect(history(page).getByRole('row').filter({ hasText: 'October 2026' })).toContainText('Pending');
 

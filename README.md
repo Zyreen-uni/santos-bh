@@ -31,3 +31,14 @@ Logins are a username and a password. Supabase needs an email, so each username 
      ```
   5. Log in to the app with the owner username and the new password, then change it again in Settings if needed.
   Only someone with access to the Supabase project can do this. Keep that access to the owner and the developer.
+
+## Restore a backup
+Every day at 02:00 (Manila) the backup job saves every table to `backups/santos-bh-<date>.json` in the Vercel Blob
+store. It keeps the last 30 days and the file from the 1st of each month. To load one back after a failure:
+1. Vercel: Storage, the Blob store, `backups/`, download the file of the day you want.
+2. Supabase: Connect, copy the "Session pooler" connection string and put your database password in it.
+3. On a computer with this project: `DATABASE_URL="<connection string>" npm run restore -- santos-bh-<date>.json --replace`
+   (PowerShell: `$env:DATABASE_URL="<connection string>"; npm run restore -- santos-bh-<date>.json --replace`).
+   It loads everything or nothing. Without `--replace` it refuses a database that already has data.
+What the file does not have: the login accounts (each profile in the file needs its login in the database, or the
+restore stops and names them) and the photos in Storage.

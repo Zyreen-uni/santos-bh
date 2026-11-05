@@ -51,7 +51,7 @@ extra.mjs: the module checks, named by module), e2e tests in e2e.
 | NFR-002 | Desktop and mobile browsers | All | Every e2e spec at laptop, tablet and phone (playwright.config.ts projects), with no horizontal scroll checks: e2e/m01-auth.spec.ts (Login and Register fit without scrolling), e2e/m17-user-stories.spec.ts, e2e/m17-accessibility.spec.ts | Pass |
 | NFR-003 | Login, separate owner, manager and tenant access | M1, M3, M5 | e2e/m01-auth.spec.ts (route guards); e2e/m05-utility.spec.ts ("For the Tenant Manager Only"); tests/unit/RequireRole.test.tsx | Pass |
 | NFR-004 | Tenants see only their own data | All | tests/db/suite.mjs (reference RLS checks); tests/db/extra.mjs ("M17 every table has row level security", "M17 anon reads nothing"); e2e "a tenant sees only ..." checks in e2e/m03-tenants.spec.ts, e2e/m06-payments.spec.ts, e2e/m12-my-payments.spec.ts, e2e/m14-history-logs.spec.ts | Pass |
-| NFR-005 | Daily database backup | M16 | tests/unit/crons.test.ts (secret, file, 30 days plus the 1st) | Pass |
+| NFR-005 | Daily database backup, and restore | M16, M22 | tests/unit/crons.test.ts (secret, file, 30 days plus the 1st, every table in key order), tests/unit/backendRestore.test.ts, tests/db/restore.mjs (backup, empty, restore, every row back) | Pass |
 | NFR-006 | Shrink before upload, refuse over 1 MB, shrink old photos | M5, M11, M12, M16 | tests/unit/photos.test.ts; e2e 1 MB refusals in m05, m12; tests/unit/crons.test.ts (same path, 400 px WebP) | Pass |
 
 ## Security review (M17)

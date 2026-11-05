@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { expectNoHorizontalScroll, login, openMenu, restAsPageUser, screen } from './helpers';
+import { expectNoHorizontalScroll, login, openMenu, restAsPageUser, screen, todayShort } from './helpers';
 
 // M13 My Concerns and Announcements (FR-012, FR-015). Flowchart page 13, design MyCon-C (one page with tabs).
 
@@ -91,7 +91,7 @@ test('"Please Fill All Fields", then Submit Concern makes the next C- number as 
 
   await page.reload();
   await expect(card(page, subject)).toContainText('In Progress');
-  await expect(card(page, subject)).toContainText('Owner replied Oct');
+  await expect(card(page, subject)).toContainText(`Owner replied ${todayShort()}`);
   await card(page, subject).getByRole('button', { name: `View details of ${subject}` }).click();
   await expect(page.getByRole('list', { name: 'Conversation' })).toContainText('I will fix the locker on Saturday.');
 });

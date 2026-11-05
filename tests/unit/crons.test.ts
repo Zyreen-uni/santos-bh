@@ -18,13 +18,26 @@ const db = {
   inserts: [] as { table: string; row: unknown }[],
   uploads: [] as { bucket: string; path: string; body: Buffer; options: unknown }[],
   files: {} as Record<string, Buffer>,
+  orders: {} as Record<string, string[]>,
+  failTable: '',
 };
 const client = {
   rpc: (...a: unknown[]) => db.rpc(...a),
   from: (table: string) => ({
-    select: () => ({
-      range: async (from: number, to: number) => ({ data: (db.rows[table] ?? []).slice(from, to + 1), error: null }),
-    }),
+    select: () => {
+      db.orders[table] = [];
+      const query = {
+        order: (column: string) => {
+          db.orders[table].push(column);
+          return query;
+        },
+        range: async (from: number, to: number) =>
+          table === db.failTable
+            ? { data: null, error: { message: 'read failed' } }
+            : { data: (db.rows[table] ?? []).slice(from, to + 1), error: null },
+      };
+      return query;
+    },
     insert: async (row: unknown) => {
       db.inserts.push({ table, row });
       return { error: null };
@@ -46,6 +59,7 @@ vi.mock('../../lib/supabaseAdmin.js', () => ({ admin: () => client }));
 const { default: backup, TABLES } = await import('../../api/cron/backup');
 const { default: shrink } = await import('../../api/cron/shrink-photos');
 const { cronAllowed, keepBackup } = await import('../../lib/cron');
+const { KEYS } = await import('../../lib/backup');
 
 function call(handler: (req: ApiRequest, res: never) => Promise<void> | void, authorization?: string) {
   const out = { status: 0, body: undefined as unknown };
@@ -73,6 +87,8 @@ beforeEach(() => {
   db.inserts = [];
   db.uploads = [];
   db.files = {};
+  db.orders = {};
+  db.failTable = '';
   db.rpc.mockResolvedValue({ data: 0, error: null });
   blob.put.mockImplementation(async (pathname: string) => ({ pathname, url: `https://blob/${pathname}` }));
   blob.list.mockResolvedValue({ blobs: [], hasMore: false });
@@ -161,6 +177,21 @@ describe('backup', () => {
     db.rpc.mockResolvedValue({ data: null, error: { message: 'down' } });
     const out = await call(backup, OK);
     expect(out.status).toBe(500);
+    expect(blob.put).not.toHaveBeenCalled();
+    expect(blob.del).not.toHaveBeenCalled();
+  });
+
+  it('BE-UT-051 backup: reads every table in primary key order, and stops with 500 when a table cannot be read', async () => {
+    const ok = await call(backup, OK);
+    expect(ok.status).toBe(200);
+    expect(db.orders).toEqual(KEYS);
+    expect(TABLES).toContain('archived_photos');
+
+    vi.clearAllMocks();
+    db.failTable = 'payments';
+    const out = await call(backup, OK);
+    expect(out.status).toBe(500);
+    expect(out.body).toEqual({ error: 'payments: read failed' });
     expect(blob.put).not.toHaveBeenCalled();
     expect(blob.del).not.toHaveBeenCalled();
   });

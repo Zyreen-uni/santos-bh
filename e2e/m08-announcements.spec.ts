@@ -1,6 +1,6 @@
 import type { Page, TestInfo } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { expectNoHorizontalScroll, login, restAsPageUser, screen } from './helpers';
+import { expectNoHorizontalScroll, login, restAsPageUser, screen, todayShort } from './helpers';
 
 // M8 Manage Announcements, admin (FR-014). Flowchart page 9, design Ann-A.
 
@@ -78,7 +78,7 @@ test('create a draft, publish it with Edit, then delete it with the confirm', as
   await expect(page.getByRole('dialog').filter({ hasText: 'Changes Saved' })).toBeVisible();
   await page.getByRole('button', { name: 'OK' }).click();
   await expect(post(page, info, title)).toContainText('Published');
-  await expect(post(page, info, title)).toContainText('Oct'); // a posted date, not "Saved"
+  await expect(post(page, info, title)).toContainText(todayShort()); // a posted date, not "Saved"
   expect((await seen()).map((a) => a.title)).toContain(title); // now the tenant sees it
 
   await post(page, info, title).getByRole('button', { name: `Delete ${title}` }).click();

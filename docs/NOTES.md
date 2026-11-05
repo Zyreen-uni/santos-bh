@@ -1,7 +1,7 @@
 # Notes
 
-Current module: none (all done). Waiting for the human: see docs/NEEDS_HUMAN.md
-Last green test count: 1116 (192 unit, 621 db, 303 e2e incl. 3 seed steps)
+Current module: M23 Enter key on Login and Register. docs/NEEDS_HUMAN.md is still open for the deploy steps.
+Last green test count: 1128 (197 unit, 628 db, 303 e2e incl. 3 seed steps)
 Open problems: none (the red verify of 2026-10-29 is fixed, see "M21 status")
 
 ## Local setup facts (read after a context reset)
@@ -358,3 +358,22 @@ Open problems: none (the red verify of 2026-10-29 is fixed, see "M21 status")
   options with allTextContents(), which does not wait, while the popup was still opening on a busy machine. It passed
   3 of 3 runs alone. Fix: wait for the first option before reading (same fix in m03 Add Tenant and m07 concern list;
   the m03 one could otherwise pass with an empty list). No assertion changed.
+
+## M22 plan (backup restore, NFR-005)
+- Asked by the human on 2026-10-30 after the NFR-005 question: no restore existed, no test reloaded a backup.
+- lib/backup.ts dumpTables(client): the backup's table loop (pages of 1,000), shared by api/cron/backup and the test.
+  TABLES gains archived_photos (16 = every public table).
+- scripts/restore.mjs: checkDump (pure), restoreOrder (pure, foreign keys first), restoreBackup(db, dump, {replace})
+  with no begin/commit of its own (the CLI wraps it, the test runs it inside its own transaction). Triggers off with
+  "alter table ... disable trigger user" (foreign keys stay on, unlike session_replication_role), insert with
+  jsonb_populate_recordset and "overriding system value", skip generated columns (monthly_bills.total_amount),
+  setval each identity sequence to max + 1 and receipt_number_seq to the highest OR- number.
+- Tests: BE-UT-051 upward (tests/unit/backendRestore.test.ts); BE-IT-659 upward (tests/db/restore.mjs), run after the
+  API tests on the committed seed: dump through PostgREST with the service role, then begin, restore, compare an md5
+  of every table, rollback; all sequences saved and put back (setval is not transactional).
+- 2026-11-05: three e2e checks failed once the clock reached November: they expected "Oct" for things done today
+  (m08 posted date, m12 "Proof sent", m13 "Owner replied"). Now they use todayShort() (e2e/helpers.ts, Manila time).
+  The sample data's own dates (Oct 18, Oct 20, ...) stay fixed. m09, m10 and m13 failed only because m08 stopped
+  before deleting its post. Green after: 197 unit, 628 db, 303 e2e.
+- M22 Backup restore: backup covers all 16 tables in key order; npm run restore loads a backup all or nothing; 5 unit
+  (BE-UT-051..055) and 7 integration (BE-IT-659..665) tests; catalog 683. 1128 tests. Review PASS.

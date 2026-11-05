@@ -6,12 +6,11 @@
 // Keeps the last 30 daily files plus the file from the 1st of each month.
 import { put, list, del } from '@vercel/blob';
 import { admin } from '../../lib/supabaseAdmin.js';
+import { dumpTables } from '../../lib/backup.js';
 import { backupDay, cronAllowed, dayPH, keepBackup } from '../../lib/cron.js';
 import type { ApiRequest, ApiResponse } from '../../lib/http.js';
 
-export const TABLES = ['profiles', 'buildings', 'rooms', 'tenants', 'room_assignments', 'billing_settings',
-  'tenant_manager', 'utility_bills', 'monthly_bills', 'payments', 'receipts', 'concerns', 'concern_messages',
-  'announcements', 'activity_logs'];
+export { TABLES } from '../../lib/backup.js';
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
   if (!cronAllowed(req)) return res.status(401).end();
@@ -24,16 +23,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   const overdue = await admin().rpc('refresh_overdue', { p_today: today });
   if (overdue.error) return res.status(500).json({ error: `refresh_overdue: ${overdue.error.message}` });
 
-  const dump: Record<string, unknown[]> = {};
-  for (const table of TABLES) {
-    dump[table] = [];
-    for (let from = 0; ; from += 1000) {
-      const { data, error } = await admin().from(table).select('*').range(from, from + 999);
-      if (error) return res.status(500).json({ error: `${table}: ${error.message}` });
-      dump[table].push(...data);
-      if (data.length < 1000) break;
-    }
-  }
+  const { dump, error } = await dumpTables(admin());
+  if (error) return res.status(500).json({ error });
   const blob = await put(`backups/santos-bh-${today}.json`, JSON.stringify(dump), {
     access: 'private', contentType: 'application/json', allowOverwrite: true,
   });

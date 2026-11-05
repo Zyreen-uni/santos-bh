@@ -500,6 +500,56 @@
   "file": "tests/unit/api-dev-server.test.ts"
  },
  {
+  "id": "BE-UT-051",
+  "level": "Unit",
+  "requirement": "NFR-005",
+  "module": "M22",
+  "description": "backup: reads every table in primary key order, and stops with 500 when a table cannot be read",
+  "input": "A backup run, then a run where the payments table cannot be read.",
+  "expected": "Every table read in primary key order, archived_photos included; then 500 naming payments, no file saved or deleted.",
+  "file": "tests/unit/crons.test.ts"
+ },
+ {
+  "id": "BE-UT-052",
+  "level": "Unit",
+  "requirement": "NFR-005",
+  "module": "M22",
+  "description": "restore: accepts a backup with every table, and names the tables an older file does not have",
+  "input": "A backup file with every table; an older file without archived_photos.",
+  "expected": "Accepted; the older file is accepted and archived_photos is named as missing.",
+  "file": "tests/unit/backendRestore.test.ts"
+ },
+ {
+  "id": "BE-UT-053",
+  "level": "Unit",
+  "requirement": "NFR-005",
+  "module": "M22",
+  "description": "restore: refuses a file that is not a backup, a table the database does not have, and rows that are not records",
+  "input": "A file that is not a backup, a table \"guests\", a table that is not a list, a row that is not a record.",
+  "expected": "Each refused with its reason.",
+  "file": "tests/unit/backendRestore.test.ts"
+ },
+ {
+  "id": "BE-UT-054",
+  "level": "Unit",
+  "requirement": "NFR-005",
+  "module": "M22",
+  "description": "restore: loads every table after the tables it refers to",
+  "input": "The 16 tables and the foreign keys of the schema.",
+  "expected": "Every table once, each after the tables it refers to.",
+  "file": "tests/unit/backendRestore.test.ts"
+ },
+ {
+  "id": "BE-UT-055",
+  "level": "Unit",
+  "requirement": "NFR-005",
+  "module": "M22",
+  "description": "restore: allows a table that refers to itself, and stops on tables that refer to each other in a loop",
+  "input": "A table that refers to itself; two tables that refer to each other.",
+  "expected": "Loads; refused with \"refer to each other in a loop\".",
+  "file": "tests/unit/backendRestore.test.ts"
+ },
+ {
   "id": "BE-IT-001",
   "level": "Integration",
   "requirement": "FR-007",
@@ -8988,5 +9038,75 @@
   "input": "As it.carl, POST { username: it.carl2 } to api/account/username; then a username already taken.",
   "expected": "200; profile it.carl2 and login it.carl2@santosbh.local; it.carl2 signs in, it.carl does not; the taken name gets 409 and changes nothing.",
   "file": "tests/db/api.mjs"
+ },
+ {
+  "id": "BE-IT-659",
+  "level": "Integration",
+  "requirement": "NFR-005",
+  "module": "M22",
+  "description": "the daily backup covers every table of the database, read in primary key order",
+  "input": "Compare the backup's table list and keys (lib/backup.ts) with the tables and primary keys of the public schema.",
+  "expected": "The same 16 tables and the same keys; a new table that is not backed up fails this test.",
+  "file": "tests/db/restore.mjs"
+ },
+ {
+  "id": "BE-IT-660",
+  "level": "Integration",
+  "requirement": "NFR-005",
+  "module": "M22",
+  "description": "a backup of the seeded database loads into an empty database with every row as it was",
+  "input": "Back up the seeded local database through the real backup code (the API with the service role), empty every app table, then restore the file.",
+  "expected": "The file has every row of every table; after the restore each of the 16 tables has the same rows, compared by value as Postgres compares them (a number inside a history log's details may come back as 810 where the database wrote 810.00).",
+  "file": "tests/db/restore.mjs"
+ },
+ {
+  "id": "BE-IT-661",
+  "level": "Integration",
+  "requirement": "NFR-005",
+  "module": "M22",
+  "description": "after a restore the ID counters and receipt numbers continue and the history log works again",
+  "input": "Restore the backup into an empty database, then add a room and take the next receipt number.",
+  "expected": "The room gets the next ID after the highest restored one, its history log row is written, the receipt number follows the highest OR- number, and no trigger is left off.",
+  "file": "tests/db/restore.mjs"
+ },
+ {
+  "id": "BE-IT-662",
+  "level": "Integration",
+  "requirement": "NFR-005",
+  "module": "M22",
+  "description": "restore refuses a database that already has data unless told to replace it",
+  "input": "Restore the backup into the seeded database without --replace, then with --replace.",
+  "expected": "Without: refused with \"already has data\", nothing changed. With: every table has the backup's rows.",
+  "file": "tests/db/restore.mjs"
+ },
+ {
+  "id": "BE-IT-663",
+  "level": "Integration",
+  "requirement": "NFR-005",
+  "module": "M22",
+  "description": "restore refuses a broken file and changes nothing",
+  "input": "Restore a file with an unknown table (\"guests\"), then a file where \"rooms\" is not a list.",
+  "expected": "Both refused with the reason; every table is unchanged.",
+  "file": "tests/db/restore.mjs"
+ },
+ {
+  "id": "BE-IT-664",
+  "level": "Integration",
+  "requirement": "NFR-005",
+  "module": "M22",
+  "description": "restore refuses profiles whose login is not in the database, and names them",
+  "input": "Restore a backup with one extra profile (ghost.user) that has no login, with --replace.",
+  "expected": "Refused naming ghost.user; every table is unchanged.",
+  "file": "tests/db/restore.mjs"
+ },
+ {
+  "id": "BE-IT-665",
+  "level": "Integration",
+  "requirement": "NFR-005",
+  "module": "M22",
+  "description": "an older backup without archived_photos restores, and that table is left empty and named",
+  "input": "Add a row to archived_photos, then restore with --replace a backup that has no archived_photos list.",
+  "expected": "The other 15 tables have the backup's rows; archived_photos is empty; the result names it as missing.",
+  "file": "tests/db/restore.mjs"
  }
 ]

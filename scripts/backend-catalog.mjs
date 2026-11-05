@@ -19,6 +19,7 @@ export async function collectBackendTests() {
   const { backendCases } = await load('tests/db/backend.mjs');
   const { cells, cellTitle, controls, controlTitle } = await load('tests/db/rls.mjs');
   const { apiCases } = await load('tests/db/api.mjs');
+  const { restoreCases } = await load('tests/db/restore.mjs');
   const s = suite({ query: async () => ({ rows: [] }) });
   const tests = [];
 
@@ -48,6 +49,7 @@ export async function collectBackendTests() {
     });
   }
   for (const c of apiCases()) tests.push({ id: c.id, level: 'Integration', description: c.title, file: 'tests/db/api.mjs', requirement: c.req, module: c.module, input: c.input, expected: c.expected });
+  for (const c of restoreCases()) tests.push({ id: c.id, level: 'Integration', description: c.title, file: 'tests/db/restore.mjs', requirement: c.req, module: c.module, input: c.input, expected: c.expected });
 
   for (const f of readdirSync(path.join(root, 'tests/unit')).filter((n) => n.endsWith('.test.ts') || n.endsWith('.test.tsx'))) {
     const src = readFileSync(path.join(root, 'tests/unit', f), 'utf8');
