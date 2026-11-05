@@ -1,6 +1,6 @@
 # Needs a human: the QA report is ready, and M18 to M21 need to go live
 
-All modules, M0 to M21, are built, tested and reviewed (every reports/reviews/M*.md says VERDICT: PASS), and committed
+All modules, M0 to M23, are built, tested and reviewed (every reports/reviews/M*.md says VERDICT: PASS), and committed
 locally. Nothing was pushed or deployed.
 
 ## 1. The back-end test report for QA
@@ -12,7 +12,7 @@ locally. Nothing was pushed or deployed.
 - To rebuild the report later: start Docker, `npx supabase start`, then `npm run report:backend`.
 - The sign-off page needs three signatures: Gillado (prepared), Castillo (reviewed), Mayores (approved).
 
-## 2. Put M18 to M21 on the live app (https://santos-bh.vercel.app)
+## 2. Put M18 to M23 on the live app (https://santos-bh.vercel.app)
 1. Push the branch and merge it: `git push` (then merge on GitHub if you use a pull request).
 2. DONE 2026-10-30: **supabase/migrations/20261031000000_bill_snapshot.sql** was applied to the cloud project
    (nohdaukwbvhenzoccjdt) through the Supabase MCP, as migration "bill_snapshot". The cloud now has all 12.
@@ -27,5 +27,8 @@ locally. Nothing was pushed or deployed.
   API Keys: add a new secret key, put it in Vercel as SUPABASE_SERVICE_ROLE_KEY, delete the old one).
 - docs/PAPER-CHANGES.md lists the edits for the paper, the ERD, the DFDs and the flowcharts (FR-027 to FR-033).
 - README.md has the owner's own password recovery steps.
+- README.md "Restore a backup" has the steps to load a daily backup back (M22). Check once that the daily backup
+  really saves a file in the Vercel Blob store (Settings, Cron Jobs, Run on /api/cron/backup, then Storage, backups/).
+- The Enter key on Login and Register moves to the next empty box and logs in or registers when all are filled (M23).
 
 When this is done, delete this file.
