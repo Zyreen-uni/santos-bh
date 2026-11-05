@@ -25,3 +25,4 @@ Tick a module only after its tests pass, the reviewer wrote reports/reviews/<id>
 - [x] M20 Docs sync
 - [x] M21 Back-end tests and report
 - [x] M22 Backup restore
+- [x] M23 Enter key on Login and Register

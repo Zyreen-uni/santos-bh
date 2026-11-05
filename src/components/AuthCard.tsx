@@ -1,10 +1,24 @@
-import type { FormEvent, ReactNode } from 'react';
+import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
+import { enterTarget } from '@/lib/enterKey';
+
+// Enter in a box moves to the next empty box. Once every required box is filled, the browser's own Enter sends the
+// form, so onSubmit and its checks stay the same. Enter on a button keeps its own meaning.
+function onKeyDown(e: KeyboardEvent<HTMLFormElement>) {
+  const box = e.target;
+  if (e.key !== 'Enter' || e.nativeEvent.isComposing || !(box instanceof HTMLInputElement)) return;
+  const boxes = [...e.currentTarget.querySelectorAll('input')];
+  const next = enterTarget(boxes.map((b) => ({ value: b.value, required: b.required })), boxes.indexOf(box));
+  if (next === 'submit') return;
+  e.preventDefault();
+  boxes[next].focus();
+}
 
 // The form inside the Login / Register card (AuthPage). Compact, so the whole card fits the screen
 // without scrolling on a laptop, a tablet and a phone. Design: C-Login.html, C-Register.html, C-Phone.html.
+// noValidate: the required boxes are checked by onSubmit with the app's own messages, not the browser's.
 export function AuthForm({ onSubmit, children }: { onSubmit: (e: FormEvent) => void; children: ReactNode }) {
   return (
-    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3.5 short:gap-2.5">
+    <form onSubmit={onSubmit} onKeyDown={onKeyDown} noValidate className="flex flex-col gap-3.5 short:gap-2.5">
       {children}
     </form>
   );

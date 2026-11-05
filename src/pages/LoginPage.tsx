@@ -72,11 +72,21 @@ export default function LoginPage() {
         </div>
       )}
       <AuthHeading title="Welcome back" />
-      <TextField compact label="Username" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} />
+      <TextField
+        compact
+        required
+        label="Username"
+        autoComplete="username"
+        enterKeyHint="next"
+        value={username}
+        onChange={(e) => setUsername(e.target.value)}
+      />
       <PasswordField
         compact
+        required
         label="Password"
         autoComplete="current-password"
+        enterKeyHint="go"
         value={password}
         onChange={(e) => setPassword(e.target.value)}
       />

@@ -51,12 +51,12 @@ export default function RegisterPage() {
     <AuthForm onSubmit={onSubmit}>
       <AuthHeading title="Create your tenant account" subtitle="The owner assigns your room after you register." />
       <div className="grid grid-cols-2 gap-x-3 gap-y-3 short:gap-y-2">
-        <TextField compact label="Full Name" className="max-md:col-span-2" autoComplete="name" value={form.fullName} onChange={set('fullName')} />
-        <TextField compact label="Username" autoComplete="username" autoCapitalize="none" value={form.username} onChange={set('username')} />
-        <TextField compact label="Contact #" type="tel" autoComplete="tel" value={form.contactNumber} onChange={set('contactNumber')} />
-        <TextField compact label="Email" className="max-md:col-span-2" type="email" autoComplete="email" value={form.email} onChange={set('email')} />
-        <PasswordField compact label="Password" autoComplete="new-password" value={form.password} onChange={set('password')} />
-        <PasswordField compact label="Confirm Password" autoComplete="new-password" value={form.confirmPassword} onChange={set('confirmPassword')} />
+        <TextField compact required label="Full Name" className="max-md:col-span-2" autoComplete="name" enterKeyHint="next" value={form.fullName} onChange={set('fullName')} />
+        <TextField compact required label="Username" autoComplete="username" autoCapitalize="none" enterKeyHint="next" value={form.username} onChange={set('username')} />
+        <TextField compact required label="Contact #" type="tel" autoComplete="tel" enterKeyHint="next" value={form.contactNumber} onChange={set('contactNumber')} />
+        <TextField compact label="Email" className="max-md:col-span-2" type="email" autoComplete="email" enterKeyHint="next" value={form.email} onChange={set('email')} />
+        <PasswordField compact required label="Password" autoComplete="new-password" enterKeyHint="next" value={form.password} onChange={set('password')} />
+        <PasswordField compact required label="Confirm Password" autoComplete="new-password" enterKeyHint="go" value={form.confirmPassword} onChange={set('confirmPassword')} />
       </div>
       <SubmitButton busy={busy}>Register</SubmitButton>
       <MessageDialog open={!!error} onClose={() => setError('')} tone="bad" title="Invalid Input" message={error} />

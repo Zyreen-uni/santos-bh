@@ -216,3 +216,13 @@ NFR-005 says records must survive a system failure, so a backup has to load back
   up the seeded local database through the real backup code, empty it, restore it, and find every row of every table
   exactly as before; the counters and triggers work after; each refusal changes nothing.
 - Not covered (the human decides): the login accounts and the photos in Storage are not in the backup.
+
+## M23 Enter key on Login and Register (NFR-001, FR-016, FR-005)
+Asked by the human on 2026-11-05. Scope: src/components/AuthCard.tsx, LoginPage, RegisterPage, a small helper, tests.
+- Enter in a box moves the cursor to the next empty box (after this one, then from the top). The optional Email box
+  counts as a box to visit but never holds the form back.
+- When every required box is filled, Enter logs in or registers, as the button does (the same checks and messages).
+- Enter on a button (show password, OK in a popup) keeps its own meaning.
+- Phone keyboards: the Enter key reads "Next" on every box except the last, which reads "Go".
+- Checks: unit tests for the rule and for both pages; e2e on laptop, tablet and phone: log in and register with the
+  keyboard only, Enter in an empty Username moves to Password with no error popup.

@@ -75,6 +75,47 @@ describe('RegisterPage', () => {
     expect(screen.getByRole('heading', { name: 'Login page' })).toBeInTheDocument();
   });
 
+  it('M23: Enter goes box by box (Email included, though optional) and registers on the last one', async () => {
+    signUp.mockResolvedValueOnce({ error: null });
+    renderRegister();
+    await userEvent.click(screen.getByLabelText('Full Name'));
+    const steps: [string, string][] = [
+      ['Full Name', 'Nina Cruz'], ['Username', 'nina.cruz'], ['Contact #', '0917 000 1111'], ['Email', ''],
+      ['Password', 'password1'], ['Confirm Password', 'password1'],
+    ];
+    for (const [i, [label, value]] of steps.entries()) {
+      expect(screen.getByLabelText(label)).toHaveFocus();
+      if (value) await userEvent.paste(value);
+      await userEvent.keyboard('{Enter}');
+      if (i < steps.length - 1) expect(signUp).not.toHaveBeenCalled();
+    }
+    expect(signUp).toHaveBeenCalledWith({
+      email: 'nina.cruz@santosbh.local',
+      password: 'password1',
+      options: { data: { full_name: 'Nina Cruz', contact_number: '0917 000 1111', email: null } },
+    });
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Registration Successful');
+  });
+
+  it('M23: Enter with every required box filled registers at once, with the same checks as the button', async () => {
+    renderRegister();
+    await fill({ ...GOOD, 'Confirm Password': 'password2' });
+    await userEvent.click(screen.getByLabelText('Contact #'));
+    await userEvent.keyboard('{Enter}');
+    expect(screen.getByRole('dialog')).toHaveTextContent('Passwords do not match.');
+    expect(signUp).not.toHaveBeenCalled();
+  });
+
+  it('M23: Next on every box but Confirm Password, which says Go; all but Email are required', () => {
+    renderRegister();
+    for (const label of ['Full Name', 'Username', 'Contact #', 'Email', 'Password']) {
+      expect(screen.getByLabelText(label)).toHaveAttribute('enterkeyhint', 'next');
+    }
+    expect(screen.getByLabelText('Confirm Password')).toHaveAttribute('enterkeyhint', 'go');
+    for (const label of ['Full Name', 'Username', 'Contact #', 'Password', 'Confirm Password']) expect(screen.getByLabelText(label)).toBeRequired();
+    expect(screen.getByLabelText('Email')).not.toBeRequired();
+  });
+
   it('says when the username is taken', async () => {
     signUp.mockResolvedValueOnce({ error: { message: 'User already registered' } });
     renderRegister();

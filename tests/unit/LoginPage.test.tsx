@@ -88,6 +88,39 @@ describe('LoginPage', () => {
     expect(signOut).toHaveBeenCalled();
   });
 
+  it('M23: Enter in Username goes to Password with no error popup, even when Username is empty', async () => {
+    renderLogin();
+    await userEvent.click(screen.getByLabelText('Username'));
+    await userEvent.keyboard('{Enter}');
+    expect(screen.getByLabelText('Password')).toHaveFocus();
+    await userEvent.click(screen.getByLabelText('Username'));
+    await userEvent.keyboard('owner{Enter}');
+    expect(screen.getByLabelText('Password')).toHaveFocus();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(signInWithPassword).not.toHaveBeenCalled();
+  });
+
+  it('M23: Enter in Password goes back to an empty Username, and logs in once both are filled', async () => {
+    signInWithPassword.mockResolvedValue({ data: { session: { user: { id: 'u1' } } }, error: null });
+    loadAccount.mockResolvedValueOnce({ role: 'admin', status: 'active' });
+    renderLogin();
+    await userEvent.click(screen.getByLabelText('Password'));
+    await userEvent.keyboard('secret-pass{Enter}');
+    expect(screen.getByLabelText('Username')).toHaveFocus();
+    expect(signInWithPassword).not.toHaveBeenCalled();
+    await userEvent.keyboard('owner{Enter}');
+    expect(signInWithPassword).toHaveBeenCalledWith({ email: 'owner@santosbh.local', password: 'secret-pass' });
+    expect(await screen.findByRole('heading', { name: 'Admin home' })).toBeInTheDocument();
+  });
+
+  it('M23: the phone keyboard shows Next on Username and Go on Password; both boxes are required', () => {
+    renderLogin();
+    expect(screen.getByLabelText('Username')).toHaveAttribute('enterkeyhint', 'next');
+    expect(screen.getByLabelText('Password')).toHaveAttribute('enterkeyhint', 'go');
+    expect(screen.getByLabelText('Username')).toBeRequired();
+    expect(screen.getByLabelText('Password')).toBeRequired();
+  });
+
   it('shows and hides the password', async () => {
     renderLogin();
     const input = screen.getByLabelText('Password');

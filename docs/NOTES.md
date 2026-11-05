@@ -1,7 +1,7 @@
 # Notes
 
-Current module: M23 Enter key on Login and Register. docs/NEEDS_HUMAN.md is still open for the deploy steps.
-Last green test count: 1128 (197 unit, 628 db, 303 e2e incl. 3 seed steps)
+Current module: none (all done). Waiting for the human: see docs/NEEDS_HUMAN.md
+Last green test count: 1150 (210 unit, 628 db, 312 e2e incl. 3 seed steps)
 Open problems: none (the red verify of 2026-10-29 is fixed, see "M21 status")
 
 ## Local setup facts (read after a context reset)
@@ -377,3 +377,13 @@ Open problems: none (the red verify of 2026-10-29 is fixed, see "M21 status")
   before deleting its post. Green after: 197 unit, 628 db, 303 e2e.
 - M22 Backup restore: backup covers all 16 tables in key order; npm run restore loads a backup all or nothing; 5 unit
   (BE-UT-051..055) and 7 integration (BE-IT-659..665) tests; catalog 683. 1128 tests. Review PASS.
+
+## M23 plan (Enter key on Login and Register)
+- src/lib/enterKey.ts enterTarget(fields, current): the index of the next empty box, or "submit" when every required
+  box is filled. AuthForm's onKeyDown uses it on input targets only (not while an IME is composing); "submit" leaves
+  the browser's own Enter-to-submit alone, so onSubmit and its checks are unchanged.
+- Required boxes carry the required attribute (noValidate stays, so no browser popups): Login both, Register all but
+  Email. enterKeyHint "next", and "go" on the last box.
+- Tests: tests/unit/enterKey.test.ts, Enter cases in LoginPage.test.tsx and RegisterPage.test.tsx, e2e/m23-enter-key.spec.ts.
+- M23 Enter key on Login and Register: Enter moves to the next empty box and sends the form once every required box is
+  filled; Next/Go on phone keyboards; 13 unit and 3 e2e tests (x3 sizes). 1150 tests. Review PASS.
