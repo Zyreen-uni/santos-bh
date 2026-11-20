@@ -26,7 +26,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       email: loginEmail(username!), password, email_confirm: true,
       user_metadata: { full_name: tenant.full_name }, app_metadata: { tenant_id: tenant.tenant_id },
     });
-    if (error) return res.status(error.status === 422 ? 409 : 500).json({ error: error.status === 422 ? 'Username is taken' : error.message });
+    if (error) return res.status(error.status === 422 ? 409 : 500).json({ error: error.status === 422 ? 'Username has already been taken' : error.message });
     res.status(201).json({ userId: data.user.id, username });
   } catch (e) {
     res.status(e instanceof HttpError ? e.status : 500).json({ error: e instanceof Error ? e.message : String(e) });

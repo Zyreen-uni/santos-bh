@@ -6,8 +6,12 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 const signInWithPassword = vi.fn();
 const signOut = vi.fn();
 const loadAccount = vi.fn();
+const rpc = vi.fn();
 vi.mock('@/lib/supabase', () => ({
-  supabase: { auth: { signInWithPassword: (...a: unknown[]) => signInWithPassword(...a), signOut: () => signOut() } },
+  supabase: {
+    auth: { signInWithPassword: (...a: unknown[]) => signInWithPassword(...a), signOut: () => signOut() },
+    rpc: (...a: unknown[]) => rpc(...a),
+  },
   loginEmail: (u: string) => `${u.toLowerCase()}@santosbh.local`,
 }));
 vi.mock('@/lib/auth', async (orig) => ({
@@ -25,13 +29,14 @@ function renderLogin() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/admin" element={<h1>Admin home</h1>} />
         <Route path="/tenant" element={<h1>Tenant home</h1>} />
+        <Route path="/forgot-password" element={<h1>Forgot password page</h1>} />
       </Routes>
     </MemoryRouter>,
   );
 }
 
 async function fillAndSubmit(username: string, password: string) {
-  await userEvent.type(screen.getByLabelText('Username'), username);
+  await userEvent.type(screen.getByLabelText('Username or Email'), username);
   await userEvent.type(screen.getByLabelText('Password'), password);
   await userEvent.click(screen.getByRole('button', { name: 'Login' }));
 }
@@ -42,7 +47,7 @@ describe('LoginPage', () => {
   it('shows the fields from the design', () => {
     renderLogin();
     expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Username')).toBeInTheDocument();
+    expect(screen.getByLabelText('Username or Email')).toBeInTheDocument();
     expect(screen.getByLabelText('Password')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Login' })).toBeInTheDocument();
   });
@@ -90,10 +95,10 @@ describe('LoginPage', () => {
 
   it('M23: Enter in Username goes to Password with no error popup, even when Username is empty', async () => {
     renderLogin();
-    await userEvent.click(screen.getByLabelText('Username'));
+    await userEvent.click(screen.getByLabelText('Username or Email'));
     await userEvent.keyboard('{Enter}');
     expect(screen.getByLabelText('Password')).toHaveFocus();
-    await userEvent.click(screen.getByLabelText('Username'));
+    await userEvent.click(screen.getByLabelText('Username or Email'));
     await userEvent.keyboard('owner{Enter}');
     expect(screen.getByLabelText('Password')).toHaveFocus();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -106,7 +111,7 @@ describe('LoginPage', () => {
     renderLogin();
     await userEvent.click(screen.getByLabelText('Password'));
     await userEvent.keyboard('secret-pass{Enter}');
-    expect(screen.getByLabelText('Username')).toHaveFocus();
+    expect(screen.getByLabelText('Username or Email')).toHaveFocus();
     expect(signInWithPassword).not.toHaveBeenCalled();
     await userEvent.keyboard('owner{Enter}');
     expect(signInWithPassword).toHaveBeenCalledWith({ email: 'owner@santosbh.local', password: 'secret-pass' });
@@ -115,9 +120,9 @@ describe('LoginPage', () => {
 
   it('M23: the phone keyboard shows Next on Username and Go on Password; both boxes are required', () => {
     renderLogin();
-    expect(screen.getByLabelText('Username')).toHaveAttribute('enterkeyhint', 'next');
+    expect(screen.getByLabelText('Username or Email')).toHaveAttribute('enterkeyhint', 'next');
     expect(screen.getByLabelText('Password')).toHaveAttribute('enterkeyhint', 'go');
-    expect(screen.getByLabelText('Username')).toBeRequired();
+    expect(screen.getByLabelText('Username or Email')).toBeRequired();
     expect(screen.getByLabelText('Password')).toBeRequired();
   });
 
@@ -127,5 +132,37 @@ describe('LoginPage', () => {
     expect(input).toHaveAttribute('type', 'password');
     await userEvent.click(screen.getByRole('button', { name: 'Show password' }));
     expect(input).toHaveAttribute('type', 'text');
+  });
+
+  it('M24: an email is turned into its username first, then signs in as that username', async () => {
+    rpc.mockResolvedValueOnce({ data: 'maria.reyes', error: null });
+    signInWithPassword.mockResolvedValue({ data: { session: { user: { id: 'u1' } } }, error: null });
+    loadAccount.mockResolvedValueOnce({ role: 'tenant', status: 'active' });
+    renderLogin();
+    await fillAndSubmit('Maria.Reyes@Gmail.com', 'secret-pass');
+    expect(rpc).toHaveBeenCalledWith('login_username', { p_identifier: 'Maria.Reyes@Gmail.com' });
+    expect(signInWithPassword).toHaveBeenCalledWith({ email: 'maria.reyes@santosbh.local', password: 'secret-pass' });
+    expect(await screen.findByRole('heading', { name: 'Tenant home' })).toBeInTheDocument();
+  });
+
+  it('M24: an unknown email shows "Invalid Username or Password" and never tries to sign in', async () => {
+    rpc.mockResolvedValueOnce({ data: null, error: null });
+    renderLogin();
+    await fillAndSubmit('nobody@gmail.com', 'secret-pass');
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Invalid Username or Password');
+    expect(signInWithPassword).not.toHaveBeenCalled();
+  });
+
+  it('M24: a username skips the email lookup', async () => {
+    signInWithPassword.mockResolvedValueOnce({ data: { session: null }, error: { status: 400, message: 'Invalid login credentials' } });
+    renderLogin();
+    await fillAndSubmit('owner', 'wrong-pass');
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('M24: "Forgot password?" opens the Forgot Password page', async () => {
+    renderLogin();
+    await userEvent.click(screen.getByRole('link', { name: 'Forgot password?' }));
+    expect(await screen.findByRole('heading', { name: 'Forgot password page' })).toBeInTheDocument();
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkGcash, checkSettings, ordinal, parseRent, rentChangeText, type SettingsData } from '@/lib/settings';
+import { checkGcash, checkOwnerEmail, checkSettings, ordinal, parseRent, rentChangeText, type SettingsData } from '@/lib/settings';
 import { peso } from '@/lib/utils';
 
 describe('checkSettings (flowchart page 7: rent greater than 0 and due day 1 to 28)', () => {
@@ -31,7 +31,7 @@ describe('checkSettings (flowchart page 7: rent greater than 0 and due day 1 to 
 });
 
 describe('rent change wording', () => {
-  const data: SettingsData = { monthlyRent: 1500, dueDay: 25, activeTenants: 27, latestBilledMonth: '2026-10-01', gcashName: 'Brian Santos', gcashNumber: '0917 555 0123' };
+  const data: SettingsData = { monthlyRent: 1500, dueDay: 25, activeTenants: 27, latestBilledMonth: '2026-10-01', gcashName: 'Brian Santos', gcashNumber: '0917 555 0123', ownerEmail: null };
 
   it('says the new rent starts with the next bills and the billed month keeps its rent (Set-C.html)', () => {
     expect(rentChangeText(data, 1600, peso)).toBe(
@@ -60,5 +60,15 @@ describe('checkGcash (the account tenants pay to)', () => {
     expect(checkGcash('', '0917 555 0123')).toMatch(/fill in/);
     expect(checkGcash('Brian Santos', ' ')).toMatch(/fill in/);
     expect(checkGcash('Brian Santos', 'call me')).toMatch(/GCash number/);
+  });
+});
+
+describe('checkOwnerEmail (M24)', () => {
+  it('accepts an empty box or a valid email', () => {
+    expect(checkOwnerEmail('')).toBeNull();
+    expect(checkOwnerEmail(' brian.santos@gmail.com ')).toBeNull();
+  });
+  it('refuses a badly formed email', () => {
+    for (const bad of ['brian', 'brian@', 'brian@gmail', 'a b@gmail.com']) expect(checkOwnerEmail(bad), bad).toMatch(/valid email/);
   });
 });

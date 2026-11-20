@@ -6,7 +6,7 @@ import { passwordFor, screen } from './helpers';
 
 test('Enter in an empty Username goes to Password with no error popup', async ({ page }) => {
   await page.goto('/login');
-  await page.getByLabel('Username', { exact: true }).focus();
+  await page.getByLabel('Username or Email', { exact: true }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByLabel('Password', { exact: true })).toBeFocused();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -15,7 +15,7 @@ test('Enter in an empty Username goes to Password with no error popup', async ({
 
 test('the owner logs in with the keyboard only: type, Enter, type, Enter', async ({ page }, info) => {
   await page.goto('/login');
-  await page.getByLabel('Username', { exact: true }).focus();
+  await page.getByLabel('Username or Email', { exact: true }).focus();
   await page.keyboard.type('owner');
   await page.keyboard.press('Enter');
   await expect(page.getByLabel('Password', { exact: true })).toBeFocused();

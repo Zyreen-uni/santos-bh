@@ -36,6 +36,7 @@ Source: docs/reference/paper/SantosBoardingHouse-revised-preview.pdf. Every modu
 - FR-031 (MEDIUM): The system shall allow a tenant to change their own username, which becomes their new login, and refuse a username that is taken or badly formed.
 - FR-032 (MEDIUM): The system shall show a tenant their roommates (name and date started only) and their room's 8 bed spaces, each marked taken, open or not used.
 - FR-033 (HIGH): The system shall allow the admin to set the GCash account name and number in Settings, and show them to tenants on My Payments when they send a GCash proof.
+- FR-034 (HIGH): The system shall allow users to log in with their username or their email and password, keep one account per email, and refuse a username that is taken with the message "Username has already been taken".
 
 ## Non-functional requirements
 - NFR-001 Usability: The system shall use a simple, intuitive interface that admins and tenants can operate without training.

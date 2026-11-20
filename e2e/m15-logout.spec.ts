@@ -33,7 +33,7 @@ test('Log Out ends the session: Login says "Logged Out Successfully", and back d
 
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole('status').filter({ hasText: 'Logged Out Successfully' })).toBeVisible();
-  await expect(page.getByLabel('Username', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Username or Email', { exact: true })).toBeVisible();
   await screen(page, info, 'M15', 'logged-out');
   // The session is gone from the browser.
   expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.endsWith('-auth-token')))).toEqual([]);

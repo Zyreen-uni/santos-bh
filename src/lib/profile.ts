@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 import { uploadProfilePhoto } from '@/lib/photos';
+import { plainError } from '@/lib/utils';
 
 export interface Roommate {
   full_name: string;
@@ -74,7 +75,7 @@ export async function saveDetails(tenantId: number, f: ProfileForm) {
     .from('tenants')
     .update({ full_name: f.fullName.trim(), email: f.email.trim() || null, contact_number: f.contactNumber.trim() })
     .eq('tenant_id', tenantId);
-  if (error) throw error;
+  if (error) throw plainError(error);
 }
 
 // The username is the login, so it changes on the server (api/account/username).

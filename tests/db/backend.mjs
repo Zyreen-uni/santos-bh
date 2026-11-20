@@ -576,6 +576,67 @@ export function backendCases(db, { as, denied, eq, ids, MONTH, saveBills, ROOMS,
         }
       },
     },
+    // ---------------------------------------------------------------- 7. M24 login with username or email
+    {
+      id: 'BE-IT-666', req: 'FR-034', module: 'M24', title: 'login_username turns a tenant email or the owner email into the username, in any letter case',
+      input: 'Give Ben the email Ben@Gmail.com and the owner the email brian@gmail.com; a signed-out visitor calls login_username with ben@gmail.com, BRIAN@gmail.com, a username and an unknown email.',
+      expected: 'ben@gmail.com gives benny; BRIAN@gmail.com gives owner; "Carl" gives carl (a username is returned lower case); nobody@gmail.com gives null.',
+      fn: async () => {
+        await db.query(`update public.tenants set email = 'Ben@Gmail.com' where tenant_id = $1`, [ids.t_ben]);
+        await db.query(`update public.billing_settings set owner_email = 'brian@gmail.com'`);
+        const look = async (text) => (await as(null, `select public.login_username($1) as u`, [text])).rows[0].u;
+        eq(await look('ben@gmail.com'), 'benny', 'tenant email');
+        eq(await look(' BRIAN@gmail.com '), 'owner', 'owner email');
+        eq(await look('Carl'), 'carl', 'username');
+        eq(await look('nobody@gmail.com'), 'null', 'unknown email');
+      },
+    },
+    {
+      id: 'BE-IT-667', req: 'FR-034', module: 'M24', title: 'login_username gives nothing for the email of a tenant record with no login',
+      input: 'FE (added by the owner, no login yet) has the email fe@gmail.com; call login_username(fe@gmail.com).',
+      expected: 'null: there is no account to sign in to.',
+      fn: async () => {
+        await db.query(`update public.tenants set email = 'fe@gmail.com' where tenant_id = $1`, [ids.t_fe]);
+        eq((await as(null, `select public.login_username('fe@gmail.com') as u`)).rows[0].u, 'null', 'no login');
+      },
+    },
+    {
+      id: 'BE-IT-668', req: 'FR-004', module: 'M24', title: 'one tenant record per email, whatever the letter case',
+      input: 'Ben has ben@gmail.com; give Carl BEN@gmail.com; give Carl carl@gmail.com; give Dina no email and FE no email.',
+      expected: 'BEN@gmail.com is refused by tenants_email_unique; carl@gmail.com is saved; two records with no email are fine.',
+      fn: async () => {
+        await db.query(`update public.tenants set email = 'ben@gmail.com' where tenant_id = $1`, [ids.t_ben]);
+        const e = await denied('server', `update public.tenants set email = 'BEN@gmail.com' where tenant_id = $1`, [ids.t_carl]);
+        if (!/tenants_email_unique/.test(e.message)) throw new Error(`wrong error: ${e.message}`);
+        eq((await as('server', `update public.tenants set email = 'carl@gmail.com' where tenant_id = $1`, [ids.t_carl])).rowCount, 1, 'carl');
+        eq((await as('server', `update public.tenants set email = null where tenant_id in ($1, $2)`, [ids.t_dina, ids.t_fe])).rowCount, 2, 'no email twice');
+      },
+    },
+    {
+      id: 'BE-IT-669', req: 'FR-034', module: 'M24', title: 'only the owner sets the owner email, and it must look like an email',
+      input: 'As Ben, set billing_settings.owner_email; as the owner, set "brian" and then brian@gmail.com.',
+      expected: 'Ben changes nothing; "brian" is refused by the check; brian@gmail.com is saved.',
+      fn: async () => {
+        eq((await as(ids.ben, `update public.billing_settings set owner_email = 'ben@gmail.com'`)).rowCount, 0, 'tenant');
+        await denied(ids.owner, `update public.billing_settings set owner_email = 'brian'`);
+        eq((await as(ids.owner, `update public.billing_settings set owner_email = 'brian@gmail.com'`)).rowCount, 1, 'owner');
+      },
+    },
+    {
+      id: 'BE-IT-670', req: 'FR-031', module: 'M24', title: 'change_username refuses a taken username with "Username has already been taken"',
+      input: 'As the service role, change_username(Ben, "carl"); then as Ben himself.',
+      expected: 'The service role gets "Username has already been taken" (23505); Ben may not call it at all.',
+      fn: async () => {
+        await db.query('savepoint sr');
+        await db.query('set local role service_role');
+        let msg = '';
+        try { await db.query(`select public.change_username($1, 'carl')`, [ids.ben]); } catch (e) { msg = `${e.code} ${e.message}`; }
+        await db.query('rollback to savepoint sr');
+        await db.query('reset role');
+        eq(msg, '23505 Username has already been taken', 'message');
+        await denied(ids.ben, `select public.change_username($1, 'bennyboy')`, [ids.ben]);
+      },
+    },
   ];
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cn, peso } from '@/lib/utils';
+import { cn, EMAIL_USED, peso, plainError } from '@/lib/utils';
 import { USERNAME, loginEmail } from '../../lib/accounts';
 
 describe('peso', () => {
@@ -39,5 +39,16 @@ describe('cn with the theme radius tokens', () => {
   it('lets a theme radius replace a radius from a primitive', () => {
     expect(cn('rounded-lg p-0', 'rounded-card-lg')).toBe('p-0 rounded-card-lg');
     expect(cn('rounded-lg', 'rounded-r-card-lg', 'rounded-field')).toBe('rounded-field');
+  });
+});
+
+describe('plainError (M24)', () => {
+  it('says "Email has already been used" when the database refuses a used email', () => {
+    expect(plainError({ message: 'duplicate key value violates unique constraint "tenants_email_unique"' }).message).toBe(EMAIL_USED);
+    expect(EMAIL_USED).toBe('Email has already been used');
+  });
+  it('keeps any other message as it is', () => {
+    expect(plainError(new Error('Room is full')).message).toBe('Room is full');
+    expect(plainError('plain text').message).toBe('plain text');
   });
 });

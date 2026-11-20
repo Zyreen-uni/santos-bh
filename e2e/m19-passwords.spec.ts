@@ -7,7 +7,7 @@ import { expectNoHorizontalScroll, login, passwordFor, restAsPageUser, screen } 
 
 async function tryLogin(page: Page, username: string, password: string) {
   await page.goto('/login');
-  await page.getByLabel('Username', { exact: true }).fill(username);
+  await page.getByLabel('Username or Email', { exact: true }).fill(username);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Login' }).click();
 }

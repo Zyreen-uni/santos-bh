@@ -37,7 +37,7 @@ test('tenant manager logs in and opens the Tenant Dashboard', async ({ page }, i
 
 test('wrong password shows "Invalid Username or Password" and OK goes back to the form', async ({ page }, info) => {
   await page.goto('/login');
-  await page.getByLabel('Username', { exact: true }).fill('owner');
+  await page.getByLabel('Username or Email', { exact: true }).fill('owner');
   await page.getByLabel('Password', { exact: true }).fill('not-the-password');
   await page.getByRole('button', { name: 'Login' }).click();
   const dialog = page.getByRole('dialog');
@@ -47,7 +47,7 @@ test('wrong password shows "Invalid Username or Password" and OK goes back to th
   await dialog.getByRole('button', { name: 'OK' }).click();
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(/\/login$/);
-  await expect(page.getByLabel('Username', { exact: true })).toHaveValue('owner');
+  await expect(page.getByLabel('Username or Email', { exact: true })).toHaveValue('owner');
 });
 
 test('Escape closes the error popup', async ({ page }) => {
@@ -135,7 +135,7 @@ test('a taken username is refused', async ({ page }) => {
   await page.getByLabel('Confirm Password', { exact: true }).fill('password1');
   await page.getByRole('button', { name: 'Register' }).click();
   await expect(page.getByRole('dialog')).toContainText('Invalid Input');
-  await expect(page.getByRole('dialog')).toContainText('That username is taken');
+  await expect(page.getByRole('dialog')).toContainText('Username has already been taken');
 });
 
 test('route guards: signed out goes to Login, a tenant cannot open /admin, the owner cannot open /tenant', async ({ page }) => {
@@ -161,7 +161,7 @@ test('route guards: signed out goes to Login, a tenant cannot open /admin, the o
 
 test('an inactive tenant cannot log in', async ({ page }) => {
   await page.goto('/login');
-  await page.getByLabel('Username', { exact: true }).fill('tony.bernardo');
+  await page.getByLabel('Username or Email', { exact: true }).fill('tony.bernardo');
   await page.getByLabel('Password', { exact: true }).fill(passwordFor('tony.bernardo'));
   await page.getByRole('button', { name: 'Login' }).click();
   await expect(page.getByRole('dialog')).toContainText('This account is inactive');

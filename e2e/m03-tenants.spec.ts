@@ -247,7 +247,7 @@ test('manager swap, and an inactive manager loses access', async ({ page, browse
   if (info.project.name !== 'laptop') await expect(page.getByText('Tenant Manager:')).toContainText('None');
   await tenant.page.reload();
   await expect(tenant.page).toHaveURL(/\/login$/);
-  await tenant.page.getByLabel('Username', { exact: true }).fill(username);
+  await tenant.page.getByLabel('Username or Email', { exact: true }).fill(username);
   await tenant.page.getByLabel('Password', { exact: true }).fill('lara-pass-2026');
   await tenant.page.getByRole('button', { name: 'Login' }).click();
   await expect(tenant.page.getByRole('dialog')).toContainText('Account Inactive');

@@ -5,8 +5,9 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 
 const signUp = vi.fn();
 const signOut = vi.fn();
+const rpc = vi.fn(async () => ({ data: null, error: null }));
 vi.mock('@/lib/supabase', () => ({
-  supabase: { auth: { signUp: (...a: unknown[]) => signUp(...a), signOut: () => signOut() } },
+  supabase: { auth: { signUp: (...a: unknown[]) => signUp(...a), signOut: () => signOut() }, rpc: (...a: unknown[]) => rpc(...(a as [])) },
   loginEmail: (u: string) => `${u.toLowerCase()}@santosbh.local`,
 }));
 
@@ -121,6 +122,24 @@ describe('RegisterPage', () => {
     renderRegister();
     await fill(GOOD);
     await userEvent.click(screen.getByRole('button', { name: 'Register' }));
-    expect(await screen.findByRole('dialog')).toHaveTextContent('That username is taken');
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Username has already been taken');
+  });
+
+  it('M24: says "Email has already been used" for an email another account has, in any letter case, and does not sign up', async () => {
+    rpc.mockResolvedValueOnce({ data: 'maria.reyes', error: null } as never);
+    renderRegister();
+    await fill({ ...GOOD, Email: 'MARIA.Reyes@gmail.com' });
+    await userEvent.click(screen.getByRole('button', { name: 'Register' }));
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Email has already been used');
+    expect(rpc).toHaveBeenCalledWith('login_username', { p_identifier: 'MARIA.Reyes@gmail.com' });
+    expect(signUp).not.toHaveBeenCalled();
+  });
+
+  it('M24: maps the database refusal of a used email (a record with no login) to "Email has already been used"', async () => {
+    signUp.mockResolvedValueOnce({ error: { message: 'Database error saving new user' } });
+    renderRegister();
+    await fill({ ...GOOD, Email: 'fe@gmail.com' });
+    await userEvent.click(screen.getByRole('button', { name: 'Register' }));
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Email has already been used');
   });
 });

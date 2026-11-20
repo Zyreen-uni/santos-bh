@@ -1,7 +1,7 @@
 # Notes
 
-Current module: none (all done). Waiting for the human: see docs/NEEDS_HUMAN.md
-Last green test count: 1150 (210 unit, 628 db, 312 e2e incl. 3 seed steps)
+Current module: M25 (QA fixes M24 to M27, asked 2026-11-20; plan in docs/modules.md). docs/NEEDS_HUMAN.md still holds the older deploy steps.
+Last green test count: 1186 (220 unit, 633 db, 333 e2e incl. 3 seed steps)
 Open problems: none (the red verify of 2026-10-29 is fixed, see "M21 status")
 
 ## Local setup facts (read after a context reset)
@@ -387,3 +387,13 @@ Open problems: none (the red verify of 2026-10-29 is fixed, see "M21 status")
 - Tests: tests/unit/enterKey.test.ts, Enter cases in LoginPage.test.tsx and RegisterPage.test.tsx, e2e/m23-enter-key.spec.ts.
 - M23 Enter key on Login and Register: Enter moves to the next empty box and sends the form once every required box is
   filled; Next/Go on phone keyboards; 13 unit and 3 e2e tests (x3 sizes). 1150 tests. Review PASS.
+
+## M24 to M27 plan (QA, 2026-11-20)
+- QA asked: Forgot Password, login by username or email, OTP (register and forgot), "Username has already been taken",
+  and test case workbook changes. Human chose: Gmail SMTP for codes, OTP on Register and Forgot Password, Manage
+  Tenants change is in the test cases only, long bond paper.
+- Login email in Auth stays <username>@santosbh.local; the real email is tenants.email or billing_settings.owner_email.
+- login_username() is callable by anon: it tells whether an email has an account. Accepted (Register tells as much
+  for usernames). No new public table: the codes live in a private schema, so the RLS matrix ids and the backup list
+  stay as they are.
+- M24 done 2026-11-20: login by username or email, unique email, owner email in Settings, "Username has already been taken". 220 unit, 633 db, 333 e2e.

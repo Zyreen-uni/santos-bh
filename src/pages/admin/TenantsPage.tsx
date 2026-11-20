@@ -13,7 +13,7 @@ import {
   checkTenant, fetchHistory, fetchTenants, openRooms, shortDate, slotsLabel, todayPH, type Tenant, type TenantForm, type TenantsData,
 } from '@/lib/tenants';
 import { checkNewPassword, MIN_PASSWORD } from '@/lib/validation';
-import { cn, peso } from '@/lib/utils';
+import { cn, peso, plainError } from '@/lib/utils';
 
 const CARDS = {
   container: { visible: { transition: { staggerChildren: 0.03 } } },
@@ -195,14 +195,14 @@ function TenantFormDialog({ data, editing, onClose, onSaved }: { data: TenantsDa
           p_full_name: form.fullName, p_contact_number: form.contactNumber, p_room_id: Number(form.roomId),
           p_date_started: form.dateStarted, p_email: form.email || null,
         });
-        if (e) throw e;
+        if (e) throw plainError(e);
         return;
       }
       const { error: e1 } = await supabase
         .from('tenants')
         .update({ full_name: form.fullName.trim(), contact_number: form.contactNumber.trim(), email: form.email.trim() || null })
         .eq('tenant_id', editing.tenant_id);
-      if (e1) throw e1;
+      if (e1) throw plainError(e1);
       if (form.roomId && form.roomId !== String(editing.room?.room_id ?? '')) {
         const { error: e2 } = await supabase.rpc('move_tenant', { p_tenant_id: editing.tenant_id, p_room_id: Number(form.roomId), p_date: todayPH() });
         if (e2) throw e2;

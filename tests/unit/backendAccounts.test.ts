@@ -59,7 +59,7 @@ describe('api/admin/accounts', () => {
 
   it('BE-UT-008 answers 409 when the username is taken', async () => {
     state.createUser = () => ({ data: null, error: { message: 'User already registered', status: 422 } });
-    expect(await call(handler, { token: 'owner', body: GOOD })).toMatchObject({ status: 409, body: { error: 'Username is taken' } });
+    expect(await call(handler, { token: 'owner', body: GOOD })).toMatchObject({ status: 409, body: { error: 'Username has already been taken' } });
   });
 
   it('BE-UT-009 creates the login with 201, linked to the tenant record by app_metadata', async () => {

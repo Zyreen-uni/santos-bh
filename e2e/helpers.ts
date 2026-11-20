@@ -31,7 +31,7 @@ export const passwordFor = (username: string) => (username === 'owner' ? testEnv
 
 export async function login(page: Page, username: string, password = passwordFor(username)) {
   await page.goto('/login');
-  await page.getByLabel('Username', { exact: true }).fill(username);
+  await page.getByLabel('Username or Email', { exact: true }).fill(username);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Login' }).click();
   await expect(page).toHaveURL(username === 'owner' ? /\/admin$/ : /\/tenant$/);

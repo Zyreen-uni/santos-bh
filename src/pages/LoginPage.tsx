@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Navigate, useNavigate } from 'react-router';
+import { Link, Navigate, useNavigate } from 'react-router';
 import { Check } from 'lucide-react';
 import { AuthForm, AuthHeading, SubmitButton } from '@/components/AuthCard';
 import { clearLoggedOutNote, hasLoggedOutNote } from '@/components/LogoutConfirm';
@@ -26,16 +26,33 @@ export default function LoginPage() {
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     if (!username.trim() || !password) {
-      setError({ title: 'Invalid Username or Password', message: 'Enter your username and password.' });
+      setError({ title: 'Invalid Username or Password', message: 'Enter your username or email and your password.' });
       return;
     }
     setBusy(true);
-    const { data, error: authError } = await supabase.auth.signInWithPassword({ email: loginEmail(username.trim()), password });
+    // "Username or Email" (M24): an email is turned into its username first. An unknown email signs in as nobody,
+    // so it gets the same "Invalid Username or Password" as a wrong password.
+    let name = username.trim();
+    if (name.includes('@')) {
+      const { data: found, error: lookupError } = await supabase.rpc('login_username', { p_identifier: name });
+      if (lookupError) {
+        setBusy(false);
+        setError({ title: 'Login Failed', message: lookupError.message });
+        return;
+      }
+      if (!found) {
+        setBusy(false);
+        setError({ title: 'Invalid Username or Password', message: 'Check your username or email and password, then try again.' });
+        return;
+      }
+      name = found as string;
+    }
+    const { data, error: authError } = await supabase.auth.signInWithPassword({ email: loginEmail(name), password });
     if (authError || !data.session) {
       setBusy(false);
       setError(
         authError?.status === 400 || !authError
-          ? { title: 'Invalid Username or Password', message: 'Check your username and password, then try again.' }
+          ? { title: 'Invalid Username or Password', message: 'Check your username or email and password, then try again.' }
           : { title: 'Login Failed', message: authError.message },
       );
       return;
@@ -75,8 +92,9 @@ export default function LoginPage() {
       <TextField
         compact
         required
-        label="Username"
+        label="Username or Email"
         autoComplete="username"
+        autoCapitalize="none"
         enterKeyHint="next"
         value={username}
         onChange={(e) => setUsername(e.target.value)}
@@ -90,6 +108,9 @@ export default function LoginPage() {
         value={password}
         onChange={(e) => setPassword(e.target.value)}
       />
+      <Link to="/forgot-password" replace className="-mt-1 self-end text-sm font-semibold text-blue no-underline hover:underline focus-visible:ring-2 focus-visible:ring-blue">
+        Forgot password?
+      </Link>
       <SubmitButton busy={busy}>Login</SubmitButton>
       <MessageDialog open={!!error} onClose={() => setError(null)} tone="bad" title={error?.title ?? ''} message={error?.message} />
     </AuthForm>

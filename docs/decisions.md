@@ -71,3 +71,11 @@ These win over anything older in the paper or the reference files.
 - A tenant changes their own password in My Profile, after typing the current password.
 - To confirm with Mr. Santos (build the default above, note it in docs/NOTES.md): full rent for a tenant who joins
   mid-month, and no utility shares for that first month.
+
+## QA changes, 2026-11-20 (M24 to M27)
+- Login accepts the username or the email. The Auth login stays `<username>@santosbh.local`; the email is the
+  tenant record's email, or the owner's email set in Settings ("Your Email").
+- One account per email (any letter case). A taken username reads "Username has already been taken".
+- Codes go by email through Gmail SMTP from the api functions (M25 Register, M26 Forgot Password).
+- The Manage Tenants page keeps Create Login and Reset Password. Only the QA test cases move them out of the Manage
+  Tenants module.

@@ -25,7 +25,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const { error: e2 } = await admin().auth.admin.updateUserById(who.user.id, { email: loginEmail(username), email_confirm: true });
     if (e2) {
       await admin().rpc('change_username', { p_user_id: who.user.id, p_username: profile.username });
-      return res.status(e2.status === 422 ? 409 : 500).json({ error: e2.status === 422 ? 'That username is taken' : e2.message });
+      return res.status(e2.status === 422 ? 409 : 500).json({ error: e2.status === 422 ? 'Username has already been taken' : e2.message });
     }
     res.status(200).json({ username });
   } catch (e) {

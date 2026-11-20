@@ -143,7 +143,7 @@ test('a new username becomes the login', async ({ page, browser }, info) => {
   const ctx2 = await browser.newContext({ baseURL: info.project.use.baseURL });
   const old = await ctx2.newPage();
   await old.goto('/login');
-  await old.getByLabel('Username', { exact: true }).fill('gina.robles');
+  await old.getByLabel('Username or Email', { exact: true }).fill('gina.robles');
   await old.getByLabel('Password', { exact: true }).fill(passwordFor('gina.robles'));
   await old.getByRole('button', { name: 'Login' }).click();
   await expect(old.getByRole('dialog')).toContainText('Invalid Username or Password');
@@ -152,5 +152,5 @@ test('a new username becomes the login', async ({ page, browser }, info) => {
   await page.getByRole('button', { name: 'Edit Profile' }).click();
   await dialog.getByLabel('Username').fill('maria.reyes');
   await dialog.getByRole('button', { name: 'Save Changes' }).click();
-  await expect(page.getByRole('dialog').filter({ hasText: 'Invalid Input' })).toContainText('That username is taken');
+  await expect(page.getByRole('dialog').filter({ hasText: 'Invalid Input' })).toContainText('Username has already been taken');
 });

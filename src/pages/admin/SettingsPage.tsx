@@ -1,12 +1,12 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarDays, ChevronRight, KeyRound, Smartphone } from 'lucide-react';
+import { CalendarDays, ChevronRight, KeyRound, Mail, Smartphone } from 'lucide-react';
 import { ChangePasswordDialog } from '@/components/ChangePassword';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { btn } from '@/components/ui/buttons';
 import { MessageDialog, Modal, PHONE_SHEET } from '@/components/ui/Modal';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/motion-primitives/dialog';
-import { checkGcash, checkSettings, fetchSettings, ordinal, parseRent, rentChangeText, type SettingsData } from '@/lib/settings';
+import { checkGcash, checkOwnerEmail, checkSettings, fetchSettings, ordinal, parseRent, rentChangeText, type SettingsData } from '@/lib/settings';
 import { TextField } from '@/components/ui/Field';
 import { supabase } from '@/lib/supabase';
 import { cn, peso } from '@/lib/utils';
@@ -66,7 +66,7 @@ function RentConfirm({ data, newRent, busy, onYes, onCancel }: { data: SettingsD
 function useSaveSettings(onDone: (m: Message) => void) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (values: { monthly_rent?: number; due_day?: number; gcash_name?: string; gcash_number?: string }) => {
+    mutationFn: async (values: { monthly_rent?: number; due_day?: number; gcash_name?: string; gcash_number?: string; owner_email?: string | null }) => {
       const { error } = await supabase.from('billing_settings').update(values).eq('setting_id', 1);
       if (error) throw error;
     },
@@ -211,10 +211,39 @@ function GcashDialog({ data, onClose, onDone }: { data: SettingsData; onClose: (
   );
 }
 
+// M24: the owner's own email. The owner may log in with it, and Forgot Password sends its code there.
+function OwnerEmailDialog({ data, onClose, onDone }: { data: SettingsData; onClose: () => void; onDone: (m: Message) => void }) {
+  const [email, setEmail] = useState(data.ownerEmail ?? '');
+  const [error, setError] = useState('');
+  const save = useSaveSettings(onDone);
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    const problem = checkOwnerEmail(email);
+    if (problem) setError(problem);
+    else save.mutate({ owner_email: email.trim() || null });
+  }
+  return (
+    <Modal open onOpenChange={(o) => !o && onClose()} title="Your Email" description="You can log in with it, and Forgot Password sends a code to it.">
+      <form onSubmit={onSubmit} noValidate className="mt-4 flex flex-col gap-4">
+        <TextField label="Email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <div className="grid grid-cols-2 gap-2.5">
+          <button type="button" className={btn.soft} onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className={btn.primary} disabled={save.isPending}>
+            Save
+          </button>
+        </div>
+      </form>
+      <MessageDialog open={!!error} onClose={() => setError('')} tone="bad" title="Invalid Input" message={error} />
+    </Modal>
+  );
+}
+
 // Settings (FR-022). Flowchart page 7, design Set-C.
 export default function SettingsPage() {
   const settings = useQuery({ queryKey: ['settings'], queryFn: fetchSettings });
-  const [open, setOpen] = useState<'rent' | 'due' | 'gcash' | 'password' | null>(null);
+  const [open, setOpen] = useState<'rent' | 'due' | 'gcash' | 'email' | 'password' | null>(null);
   const [message, setMessage] = useState<Message>(null);
   const done = (m: Message) => {
     setOpen(null);
@@ -252,6 +281,15 @@ export default function SettingsPage() {
       )}
       {/* FR-028: every user changes their own password; the owner has no profile page, so it is here. */}
       <section aria-label="Your account" className="mt-4 w-full max-w-[640px] rounded-[26px] bg-card px-[22px] py-2 max-md:rounded-card max-md:px-4 max-md:py-1">
+        {settings.data && (
+          <SettingRow
+            icon={<Mail size={20} />}
+            iconClass="bg-ok-bg text-ok"
+            title="Your Email"
+            value={settings.data.ownerEmail ?? 'Not set yet'}
+            onClick={() => setOpen('email')}
+          />
+        )}
         <SettingRow
           icon={<KeyRound size={20} />}
           iconClass="bg-soft-blue text-navy"
@@ -263,6 +301,7 @@ export default function SettingsPage() {
       {open === 'rent' && settings.data && <RentDialog data={settings.data} onClose={() => setOpen(null)} onDone={done} />}
       {open === 'due' && settings.data && <DueDayDialog data={settings.data} onClose={() => setOpen(null)} onDone={done} />}
       {open === 'gcash' && settings.data && <GcashDialog data={settings.data} onClose={() => setOpen(null)} onDone={done} />}
+      {open === 'email' && settings.data && <OwnerEmailDialog data={settings.data} onClose={() => setOpen(null)} onDone={done} />}
       {open === 'password' && (
         <ChangePasswordDialog
           onClose={() => setOpen(null)}

@@ -5,6 +5,7 @@ import { PasswordField, TextField } from '@/components/ui/Field';
 import { MessageDialog } from '@/components/ui/Modal';
 import { supabase, loginEmail } from '@/lib/supabase';
 import { checkRegister, type RegisterInput } from '@/lib/validation';
+import { EMAIL_USED } from '@/lib/utils';
 
 const EMPTY: RegisterInput = { fullName: '', username: '', contactNumber: '', email: '', password: '', confirmPassword: '' };
 
@@ -29,6 +30,15 @@ export default function RegisterPage() {
       return;
     }
     setBusy(true);
+    // M24: one account per email. Ask first, so a used email gets its own message.
+    if (form.email.trim()) {
+      const { data: owner } = await supabase.rpc('login_username', { p_identifier: form.email.trim() });
+      if (owner) {
+        setBusy(false);
+        setError(EMAIL_USED);
+        return;
+      }
+    }
     const { error: signUpError } = await supabase.auth.signUp({
       email: loginEmail(form.username.trim()),
       password: form.password,
@@ -38,7 +48,14 @@ export default function RegisterPage() {
     });
     if (signUpError) {
       setBusy(false);
-      setError(/already|exists|registered/i.test(signUpError.message) ? 'That username is taken. Choose another one.' : signUpError.message);
+      // The trigger refuses a used email (tenants_email_unique); Auth reports it as a database error.
+      setError(
+        /already|exists|registered/i.test(signUpError.message)
+          ? 'Username has already been taken'
+          : form.email.trim() && /database error/i.test(signUpError.message)
+            ? EMAIL_USED
+            : signUpError.message,
+      );
       return;
     }
     // Sign-up signs the new tenant in. The flowchart sends them to Login instead.

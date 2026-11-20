@@ -7,11 +7,12 @@ export interface SettingsData {
   latestBilledMonth: string | null; // "2026-10-01", the newest month that has bills
   gcashName: string | null; // where tenants send their GCash payments (MyPay-A.html)
   gcashNumber: string | null;
+  ownerEmail: string | null; // M24: the owner logs in with it and gets Forgot Password codes there
 }
 
 export async function fetchSettings(): Promise<SettingsData> {
   const [settings, active, latest] = await Promise.all([
-    supabase.from('billing_settings').select('monthly_rent, due_day, gcash_name, gcash_number').single(),
+    supabase.from('billing_settings').select('monthly_rent, due_day, gcash_name, gcash_number, owner_email').single(),
     supabase.from('room_assignments').select('tenant_id, tenants!inner(status)', { count: 'exact', head: true }).is('date_ended', null).eq('tenants.status', 'active'),
     supabase.from('monthly_bills').select('billing_month').order('billing_month', { ascending: false }).limit(1).maybeSingle(),
   ]);
@@ -23,6 +24,7 @@ export async function fetchSettings(): Promise<SettingsData> {
     latestBilledMonth: latest.data?.billing_month ?? null,
     gcashName: settings.data!.gcash_name,
     gcashNumber: settings.data!.gcash_number,
+    ownerEmail: settings.data!.owner_email,
   };
 }
 
@@ -69,5 +71,12 @@ export function checkGcash(name: string, number: string): string | null {
   if (!name.trim() || !number.trim()) return 'Please fill in the GCash name and number.';
   if (name.trim().length > 100) return 'The name is too long.';
   if (!/^[0-9 +()-]{7,20}$/.test(number.trim())) return 'Enter the GCash number, such as 0917 555 0123.';
+  return null;
+}
+
+// The owner's own email (M24): empty, or a valid email.
+export function checkOwnerEmail(email: string): string | null {
+  if (!email.trim()) return null;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return 'Enter a valid email, such as brian.santos@gmail.com.';
   return null;
 }

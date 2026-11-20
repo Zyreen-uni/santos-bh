@@ -42,6 +42,7 @@ extra.mjs: the module checks, named by module), e2e tests in e2e.
 | FR-031 | A tenant changes their own username, which becomes the login | M11 | e2e/m11-profile.spec.ts ("a new username becomes the login"); tests/db/extra.mjs ("M11 change_username ..."); tests/unit/profile.test.ts | Pass |
 | FR-032 | A tenant sees their roommates and the room's 8 bed spaces | M11 | e2e/m11-profile.spec.ts ("My Room shows 8 bed spaces with 6 taken"); tests/db/extra.mjs ("M11 my_roommates ...") | Pass |
 | FR-033 | Owner sets the GCash account in Settings; tenants see it on My Payments | M12 | e2e/m12-my-payments.spec.ts ("Send to GCash: Brian Santos, 0917 555 0123"); tests/db/extra.mjs ("M12 the owner sets the GCash account ..."); tests/unit/settings.test.ts (GCash checks). Gap for QA: the Settings GCash popup has no e2e test. | Pass |
+| FR-034 | Log in with username or email; one account per email; "Username has already been taken" | M24 | e2e/m24-email-login.spec.ts; tests/unit/LoginPage.test.tsx (M24 cases); tests/unit/settings.test.ts (checkOwnerEmail); tests/unit/utils.test.ts (plainError); tests/db/backend.mjs (BE-IT-666 to 670) | Pass |
 
 ## Non-functional requirements
 

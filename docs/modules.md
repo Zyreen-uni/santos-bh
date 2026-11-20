@@ -226,3 +226,50 @@ Asked by the human on 2026-11-05. Scope: src/components/AuthCard.tsx, LoginPage,
 - Phone keyboards: the Enter key reads "Next" on every box except the last, which reads "Go".
 - Checks: unit tests for the rule and for both pages; e2e on laptop, tablet and phone: log in and register with the
   keyboard only, Enter in an empty Username moves to Password with no error popup.
+
+## M24 Login with username or email (FR-034, FR-016, FR-031, FR-005)
+Asked by QA (Castillo) on 2026-11-20. Scope: migration 20261120000000_email_login.sql, LoginPage, Settings, the
+taken-username message, tests.
+- Login asks for "Username or Email". Text with "@" is turned into its username by `login_username()` (tenant email
+  or the owner's email, any letter case), then signs in as before. Unknown email: "Invalid Username or Password".
+- One account per email (unique index on lower(tenants.email)). Register, Edit Tenant and My Profile refuse a used
+  email with "Email has already been used".
+- Settings has "Your Email" (billing_settings.owner_email) for the owner's email login and Forgot Password.
+- A taken username reads "Username has already been taken" on Register, Create Login and My Profile.
+- Login shows a "Forgot password?" link (M26).
+- Checks: db tests for login_username, the unique email, owner_email and change_username; unit tests for the Login
+  page and the checks; e2e: tenant and owner log in by email, unknown email refused, used email refused.
+
+## M25 Register with an email code (FR-035, FR-005)
+Asked by QA on 2026-11-20. Scope: migration for the codes, lib/otp.ts, lib/mail.ts, api/account/register-*.ts,
+RegisterPage, tests.
+- Email is required on Register. Register checks the form, the username and the email, then emails a 6-digit code.
+- Step 2 "Verify your email": the code, Verify, Resend code (after 60 s), Back. A right code creates the account
+  (service role, so the existing trigger makes the profile and tenant record); then "Registration Successful".
+- Codes: hashed, 10 minutes, 5 tries, newest wins, one send per 60 s per email. Stored in private.email_codes, only
+  reachable through service-role functions. Public sign-up in Supabase Auth is turned off, so Register cannot skip it.
+- Mail: nodemailer with SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, MAIL_FROM (Gmail in production, api only). Local:
+  the Supabase mail catcher (Mailpit) on SMTP 55325, read by the tests on 55324.
+- Checks: unit (otp, mail text, page steps), api/db (wrong, expired, 5 tries, reuse, cooldown, taken between steps),
+  e2e reads the code from Mailpit.
+
+## M26 Forgot Password with an email code (FR-036, FR-028)
+Asked by QA on 2026-11-20. Scope: ForgotPasswordPage, api/account/forgot-*.ts, tests.
+- "Forgot password?" on Login opens /forgot-password in the same card. Step 1 "Username or Email", Send Code.
+  Step 2 the code, New Password, Confirm New Password, Reset Password. Then "Password Changed" and Login.
+- The answer to Send Code is the same whether or not the account exists. An account with no email is told to ask
+  the owner. An inactive account gets no code.
+- The reset is written to the history logs without the password.
+- Checks: unit, api/db (as M25, plus the old password stops working), e2e full flow on the 3 widths.
+
+## M27 QA test case workbook (QA 2026-11-20)
+Scope: tests/catalog/testcases.json, scripts/testcases.mjs, npm script report:testcases, a unit test. No app code.
+- Source: QA's "TestCase 1 - edited.xlsx" (193 cases), extracted once to tests/catalog/testcases.json and edited.
+- Register before Login; modules in order with the role in Product Module (Owner; Tenant and Tenant Manager together;
+  Utility Billing split into Owner and Tenant Manager); Manage Tenants (Owner) has only Add Tenant, Assign Manager,
+  Search and Filter (login and profile cases move to "Tenant Profile and Login (Owner)"); new cases for M24 to M26;
+  one test case for every button.
+- reports/TestCases.xlsx: every case the same size, landscape long bond (8.5x13, paper size 14), 4 cases per page
+  (2 by 2), bold labels highlighted.
+- Checks: unit test on the JSON (fields, unique ids, order, button coverage) and on the built file (page setup,
+  breaks, fills, equal blocks).

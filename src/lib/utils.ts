@@ -13,3 +13,10 @@ export function peso(amount: number | string) {
   const n = Number(amount);
   return '₱' + n.toLocaleString('en-PH', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 });
 }
+
+// M24: one account per email. The database refuses a used email (tenants_email_unique); say it in plain words.
+export const EMAIL_USED = 'Email has already been used';
+export function plainError(e: unknown): Error {
+  const message = e instanceof Error ? e.message : typeof e === 'object' && e && 'message' in e ? String((e as { message: unknown }).message) : String(e);
+  return new Error(/tenants_email_unique/.test(message) ? EMAIL_USED : message);
+}
