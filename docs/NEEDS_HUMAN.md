@@ -1,34 +1,55 @@
-# Needs a human: the QA report is ready, and M18 to M23 need to go live
+# Needs a human: put M24 to M27 on the live app
 
-All modules, M0 to M23, are built, tested and reviewed (every reports/reviews/M*.md says VERDICT: PASS), and committed
-locally. Nothing was pushed or deployed.
+M24 to M27 (QA, 2026-11-20 and 2026-11-21) are built, tested and reviewed (reports/reviews/M24.md to M27.md say
+VERDICT: PASS) and committed locally. Nothing was pushed, deployed or changed in the cloud Supabase.
+Last full run: 245 unit, 650 database and 354 end-to-end tests, all passed, none skipped.
 
-## 1. The back-end test report for QA
-- File: **reports/Backend-Test-Report.docx** (Letter size, landscape tables). It is in reports/, which git ignores, so
-  send the file itself to Castillo, Zyreen Mae M. (Quality Assurance).
-- Result of the last run (2026-10-30): **671 of 671 back-end tests passed**: 50 unit tests (BE-UT-001 to 050) and
-  621 integration tests (BE-IT-001 to 658, including the 380-cell access control matrix and its 76 controls).
-- The full suite of that run: 192 unit, 621 database and 303 end-to-end tests, all passed, none skipped (1,116 tests).
-- To rebuild the report later: start Docker, `npx supabase start`, then `npm run report:backend`.
-- The sign-off page needs three signatures: Gillado (prepared), Castillo (reviewed), Mayores (approved).
+What changed for users:
+- Login takes the username or the email (M24). "Username has already been taken" when a username is used.
+- Register needs every box, refuses capital letters in the username, and emails a 6-digit code (M25).
+- "Forgot password?" on Login emails a code to reset the password, for the owner and tenants (M26).
+- Add Tenant picks a tenant who already registered; Create Login and Reset Password are gone from Manage Tenants;
+  no two active tenants may share a full name, email or contact number (M27).
 
-## 2. Put M18 to M23 on the live app (https://santos-bh.vercel.app)
-1. Push the branch and merge it: `git push` (then merge on GitHub if you use a pull request).
-2. DONE 2026-10-30: **supabase/migrations/20261031000000_bill_snapshot.sql** was applied to the cloud project
-   (nohdaukwbvhenzoccjdt) through the Supabase MCP, as migration "bill_snapshot". The cloud now has all 12.
-3. Redeploy on Vercel (Deployments, the latest one, Redeploy). The password reset (api/admin/password) needs no new
-   environment variable.
-4. Confirm with Mr. Santos the mid-month rule that was built as the default: a tenant who joins mid-month pays the
-   full rent and no utility shares for that first month; full shares start the next month. If he wants something
-   else, it is one change in generate_monthly_bills and bill_joiner.
+## Steps (in this order)
+1. Before the migrations, check the cloud data for duplicates among active tenants, or step 3 fails. In the Supabase
+   SQL editor (cloud project), run:
+   ```sql
+   select lower(regexp_replace(trim(full_name), '\s+', ' ', 'g')) as name, count(*) from public.tenants
+    where status = 'active' group by 1 having count(*) > 1;
+   select regexp_replace(contact_number, '\D', '', 'g') as number, count(*) from public.tenants
+    where status = 'active' and length(regexp_replace(contact_number, '\D', '', 'g')) >= 7 group by 1 having count(*) > 1;
+   select lower(email) as email, count(*) from public.tenants where email is not null group by 1 having count(*) > 1;
+   ```
+   Each must return no rows. If one does, fix those tenant records first (Edit Tenant, or mark the old one inactive).
+2. Push the branch: `git push` (merge on GitHub if you use a pull request).
+3. Apply the four new migrations to the cloud project, in order (Supabase CLI `supabase db push`, or paste each file
+   in the SQL editor):
+   - supabase/migrations/20261120000000_email_login.sql
+   - supabase/migrations/20261121000000_email_codes.sql
+   - supabase/migrations/20261121000100_reset_target.sql
+   - supabase/migrations/20261121000200_registered_tenants.sql
+4. Supabase dashboard > Authentication > Sign In / Providers: turn OFF "Allow new users to sign up". Register now goes
+   through /api/account/register, which checks the email code first; with sign-up on, someone could skip the code.
+5. Gmail for the codes: on the Gmail account that will send them, turn on 2-Step Verification, then make an App
+   Password (Google Account > Security > App passwords).
+6. Vercel > Project > Settings > Environment Variables (Production), add:
+   - SMTP_HOST = smtp.gmail.com
+   - SMTP_PORT = 465
+   - SMTP_USER = that Gmail address
+   - SMTP_PASS = the App Password (16 letters)
+   - MAIL_FROM = Santos Boarding House <that Gmail address>
+   - OTP_SECRET = any long random text
+7. Redeploy on Vercel (Deployments, the latest one, Redeploy).
+8. Test on the live site: register a test tenant with your own email (the code must arrive), use Forgot password?,
+   then mark the test tenant inactive.
+9. The owner logs in, opens Settings > Your Email and saves their email, so the owner can use Forgot Password too.
+   Tenants who have no email on file: the owner adds it in Edit Tenant, then they can use Forgot Password.
 
-## 3. Also worth doing
-- If you have not yet: replace the Supabase secret key that was pasted in the chat on 2026-10-26 (Project Settings >
-  API Keys: add a new secret key, put it in Vercel as SUPABASE_SERVICE_ROLE_KEY, delete the old one).
-- docs/PAPER-CHANGES.md lists the edits for the paper, the ERD, the DFDs and the flowcharts (FR-027 to FR-033).
-- README.md has the owner's own password recovery steps.
-- README.md "Restore a backup" has the steps to load a daily backup back (M22). Check once that the daily backup
-  really saves a file in the Vercel Blob store (Settings, Cron Jobs, Run on /api/cron/backup, then Storage, backups/).
-- The Enter key on Login and Register moves to the next empty box and logs in or registers when all are filled (M23).
+## Also
+- Send QA the updated test case file: C:\Users\user\Downloads\TestCase 1 - revised.xlsx (364 cases, 4 per landscape
+  long bond page).
+- docs/PAPER-CHANGES.md: the paper, ERD and flowcharts do not show M24 to M27 yet (email login, email codes table,
+  Forgot Password, Add Tenant from registered accounts).
 
 When this is done, delete this file.
