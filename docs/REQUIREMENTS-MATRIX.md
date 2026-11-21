@@ -44,6 +44,7 @@ extra.mjs: the module checks, named by module), e2e tests in e2e.
 | FR-033 | Owner sets the GCash account in Settings; tenants see it on My Payments | M12 | e2e/m12-my-payments.spec.ts ("Send to GCash: Brian Santos, 0917 555 0123"); tests/db/extra.mjs ("M12 the owner sets the GCash account ..."); tests/unit/settings.test.ts (GCash checks). Gap for QA: the Settings GCash popup has no e2e test. | Pass |
 | FR-034 | Log in with username or email; one account per email; "Username has already been taken" | M24 | e2e/m24-email-login.spec.ts; tests/unit/LoginPage.test.tsx (M24 cases); tests/unit/settings.test.ts (checkOwnerEmail); tests/unit/utils.test.ts (plainError); tests/db/backend.mjs (BE-IT-666 to 670) | Pass |
 | FR-035 | Register: every box required, no capital letters in the username, account made only after the emailed 6-digit code (10 minutes, 5 tries, resend after 60 s) | M25 | e2e/m25-register-code.spec.ts; tests/unit/RegisterPage.test.tsx; tests/unit/validation.test.ts; tests/unit/otp.test.ts; tests/db/backend.mjs (BE-IT-671 to 675); tests/db/api.mjs (BE-IT-676 to 680) | Pass |
+| FR-036 | Forgot Password: a 6-digit code to the account's email (asked by username or email), then a new password; same answer for unknown or inactive accounts; logged without the password | M26 | e2e/m26-forgot-password.spec.ts; tests/unit/ForgotPasswordPage.test.tsx; tests/db/backend.mjs (BE-IT-681, 682); tests/db/api.mjs (BE-IT-683, 684) | Pass |
 
 ## Non-functional requirements
 

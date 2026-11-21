@@ -38,6 +38,10 @@ Environment variables:
 | SUPABASE_SERVICE_ROLE_KEY | API functions only | service_role key. Never put it in the React app. |
 | BLOB_READ_WRITE_TOKEN | API functions | From the Vercel Blob store |
 | CRON_SECRET | API functions | Any long random text. Vercel sends it to the cron job. |
+| SMTP_HOST, SMTP_PORT | API functions | Email codes (M25 Register, M26 Forgot Password): smtp.gmail.com and 465 |
+| SMTP_USER, SMTP_PASS | API functions | The Gmail address and a Gmail App Password (2-Step Verification must be on) |
+| MAIL_FROM | API functions | The sender shown, e.g. Santos Boarding House <that Gmail address> |
+| OTP_SECRET | API functions | Any long random text; keys the stored code hashes |
 
 vercel.json runs /api/cron/backup at 18:00 UTC (02:00 Philippine time) every day, and
 /api/cron/shrink-photos at 19:00 UTC on the 2nd of each month.

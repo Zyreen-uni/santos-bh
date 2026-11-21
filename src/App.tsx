@@ -49,6 +49,7 @@ export default function App() {
         {/* AuthPage picks the form from the address; these only name the paths (an empty element keeps React Router quiet). */}
         <Route path="/login" element={<></>} />
         <Route path="/register" element={<></>} />
+        <Route path="/forgot-password" element={<></>} />
       </Route>
       <Route
         path="/admin"

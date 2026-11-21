@@ -1,7 +1,7 @@
 # Notes
 
-Current module: M26 (QA fixes M24 to M27, asked 2026-11-20, app changes confirmed 2026-11-21; plan in docs/modules.md). docs/NEEDS_HUMAN.md still holds the older deploy steps.
-Last green test count: 1219 (234 unit, 643 db, 342 e2e incl. 3 seed steps)
+Current module: M27 (QA fixes M24 to M27, asked 2026-11-20, app changes confirmed 2026-11-21; plan in docs/modules.md). docs/NEEDS_HUMAN.md still holds the older deploy steps.
+Last green test count: 1240 (242 unit, 647 db, 351 e2e incl. 3 seed steps)
 Open problems: none (the red verify of 2026-10-29 is fixed, see "M21 status")
 
 ## Local setup facts (read after a context reset)
@@ -413,3 +413,13 @@ Open problems: none (the red verify of 2026-10-29 is fixed, see "M21 status")
   register steps in m01, m10, m23.
 - M25 done 2026-11-21: Register emails a 6-digit code (Mailpit locally, Gmail SMTP live), every box required, no capital
   letters, public sign-up off. 234 unit, 643 db, 342 e2e. Review PASS (second round: added BE-IT-679, 680).
+
+## M26 plan (Forgot Password with an email code)
+- migration 20261121000100_reset_target.sql: reset_target(username or email) gives the account and its email (tenant
+  email or the owner's email); service role only. api/account/forgot.ts: send (same answer for unknown and inactive
+  accounts; no email: ask the owner to add it), reset (code checked against that account, new password, one
+  auth_password log row without the password). ForgotPasswordPage in the Login card (/forgot-password).
+- checkNewPassword moves to lib/accounts.ts (page and api share it).
+- Tests: unit ForgotPasswordPage, db BE-IT-681, 682, api BE-IT-683, 684, e2e m26 (puts the changed passwords back).
+- M26 done 2026-11-21: Forgot Password by email code for the owner and tenants, same answer for unknown accounts,
+  logged without the password. 242 unit, 647 db, 351 e2e. Review PASS.

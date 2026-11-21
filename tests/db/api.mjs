@@ -50,6 +50,16 @@ export function apiCases() {
       input: 'Send a code for it.max; POST step "verify" with a wrong code 5 times; then with the right code.',
       expected: 'Four "Wrong or expired code" answers, then "Too many wrong tries. Send a new code."; the right code also gets 400 "Too many wrong tries"; no it.max login.',
     },
+    {
+      id: 'BE-IT-683', req: 'FR-036', module: 'M26', title: 'api/account/forgot emails a code to the account, and the right code sets the new password',
+      input: 'it.ben has the email it.ben@example.test. POST step "send" with who it.ben@example.test; read the code; POST step "reset" with a wrong code, then the right code and a new password.',
+      expected: 'send 200 with the hidden email; wrong code 400 and the old password still works; right code 200; the new password signs in, the old one does not; one auth_password log row without the password.',
+    },
+    {
+      id: 'BE-IT-684', req: 'FR-036', module: 'M26', title: 'api/account/forgot gives the same answer for an unknown or inactive account and sends nothing; an account with no email is told to ask the owner',
+      input: 'POST step "send" for nobody.here; for it.carl after the owner marks it inactive; for it.joy with no email.',
+      expected: 'nobody.here and inactive it.carl: 200 with the same message and no email sent; it.joy: 409 "This account has no email. Ask the owner to add your email, then try again."',
+    },
   ];
 }
 
@@ -209,6 +219,45 @@ export async function runApiTests({ db, local, record }) {
       const right = await call(register, null, { step: 'verify', ...max, code });
       check(right.status === 400 && right.body.error === 'Too many wrong tries. Send a new code.', `right code after 5: ${right.status} ${JSON.stringify(right.body)}`);
       check((await db.query(`select 1 from auth.users where email = 'it.max@santosbh.local'`)).rowCount === 0, 'an it.max login was made');
+    });
+
+    await record(cases[8], async () => {
+      const forgot = await load('/api/account/forgot.ts');
+      const email = 'it.ben@example.test';
+      const benTenant = (await db.query(`select t.tenant_id from public.tenants t join auth.users u on u.id = t.user_id where u.email = 'it.ben@santosbh.local'`)).rows[0].tenant_id;
+      await db.query(`update public.tenants set email = $1 where tenant_id = $2`, [email, benTenant]);
+      const current = (await signIn('it.ben', PASSWORD)) ? PASSWORD : 'it-new-2026';
+      await clearMail(mailUrl, email);
+      const sent = await call(forgot, null, { step: 'send', who: email });
+      check(sent.status === 200 && sent.body.message === 'If the account has an email, we sent a code to i***@example.test. It works for 10 minutes.', `send: ${sent.status} ${JSON.stringify(sent.body)}`);
+      const code = await latestCode(mailUrl, email);
+      check(/^\d{6}$/.test(code), 'no code in the mail catcher');
+      const wrong = await call(forgot, null, { step: 'reset', who: 'it.ben', code: code === '000000' ? '111111' : '000000', password: 'it-forgot-2026', confirmPassword: 'it-forgot-2026' });
+      check(wrong.status === 400 && !!(await signIn('it.ben', current)), `wrong code: ${wrong.status}`);
+      const done = await call(forgot, null, { step: 'reset', who: 'it.ben', code, password: 'it-forgot-2026', confirmPassword: 'it-forgot-2026' });
+      check(done.status === 200, `reset: ${done.status} ${JSON.stringify(done.body)}`);
+      check(!!(await signIn('it.ben', 'it-forgot-2026')), 'the new password does not sign in');
+      check(!(await signIn('it.ben', current)), 'the old password still signs in');
+      const logs = (await db.query(`select new_data from public.activity_logs where table_name = 'auth_password' and new_data->>'password' = 'reset by email code' and record_id = $1`, [String(benTenant)])).rows;
+      check(logs.length === 1 && !JSON.stringify(logs).includes('it-forgot-2026'), `log rows: ${JSON.stringify(logs)}`);
+    });
+
+    await record(cases[9], async () => {
+      const forgot = await load('/api/account/forgot.ts');
+      const SAME = 'If the account has an email, we sent a code to it. It works for 10 minutes.';
+      await clearMail(mailUrl, 'nobody.here@example.test');
+      const unknown = await call(forgot, null, { step: 'send', who: 'nobody.here' });
+      check(unknown.status === 200 && unknown.body.message === SAME, `unknown: ${JSON.stringify(unknown.body)}`);
+      const carl = (await db.query(`select t.tenant_id, p.id from public.tenants t join public.profiles p on p.id = t.user_id where p.username like 'it.carl%'`)).rows[0];
+      await db.query(`update public.tenants set email = 'it.carl@example.test', status = 'inactive' where tenant_id = $1`, [carl.tenant_id]);
+      await db.query(`update public.profiles set status = 'inactive' where id = $1`, [carl.id]);
+      await clearMail(mailUrl, 'it.carl@example.test');
+      const inactive = await call(forgot, null, { step: 'send', who: 'it.carl@example.test' });
+      check(inactive.status === 200 && inactive.body.message === SAME, `inactive: ${JSON.stringify(inactive.body)}`);
+      check((await mailCount(mailUrl, 'it.carl@example.test')) === 0, 'an inactive account got an email');
+      await makeUser('it.joy2');
+      const noEmail = await call(forgot, null, { step: 'send', who: 'it.joy2' });
+      check(noEmail.status === 409 && noEmail.body.error === 'This account has no email. Ask the owner to add your email, then try again.', `no email: ${JSON.stringify(noEmail.body)}`);
     });
 
     await record(cases[5], async () => {

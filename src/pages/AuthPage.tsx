@@ -5,6 +5,7 @@ import { AnimatedBackground } from '@/components/motion-primitives/animated-back
 import { TransitionPanel } from '@/components/motion-primitives/transition-panel';
 import LoginPage from '@/pages/LoginPage';
 import RegisterPage from '@/pages/RegisterPage';
+import ForgotPasswordPage from '@/pages/ForgotPasswordPage';
 import { cn } from '@/lib/utils';
 
 const TABS = [
@@ -40,7 +41,8 @@ function useContentHeight() {
 export default function AuthPage() {
   const { pathname } = useLocation();
   const active = pathname.startsWith('/register') ? 'register' : 'login';
-  const index = active === 'register' ? 1 : 0;
+  // M26: Forgot Password belongs to Login, so the Login tab stays lit while its form shows.
+  const index = active === 'register' ? 1 : pathname.startsWith('/forgot-password') ? 2 : 0;
   const [contentRef, height] = useContentHeight();
 
   return (
@@ -71,7 +73,7 @@ export default function AuthPage() {
           <div ref={contentRef} className="py-0.5">
             {/* wait: the old form leaves before the new one comes in, so its fields never appear twice. */}
             <TransitionPanel mode="wait" activeIndex={index} custom={index === 1 ? 1 : -1} variants={SLIDE} transition={{ duration: 0.15, ease: 'easeOut' }}>
-              {[<LoginPage key="login" />, <RegisterPage key="register" />]}
+              {[<LoginPage key="login" />, <RegisterPage key="register" />, <ForgotPasswordPage key="forgot" />]}
             </TransitionPanel>
           </div>
         </motion.div>

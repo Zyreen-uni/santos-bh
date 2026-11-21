@@ -721,6 +721,42 @@ export function backendCases(db, { as, denied, eq, ids, MONTH, saveBills, ROOMS,
         eq(await taken('nina', 'new@gmail.com'), 'null', 'free');
       },
     },
+    // ---------------------------------------------------------------- 9. M26 forgot password with an email code
+    {
+      id: 'BE-IT-681', req: 'FR-036', module: 'M26', title: 'reset_target finds the account and its email from a username or an email, for tenants and the owner',
+      input: 'Ben has Ben@Gmail.com, the owner brian@gmail.com, Carl no email, Dina is inactive; as the service role call reset_target with ben@gmail.com, BENNY, Brian@Gmail.com, carl, dina and nobody.',
+      expected: 'ben@gmail.com and BENNY give Ben with Ben@Gmail.com; Brian@Gmail.com gives the owner with brian@gmail.com; carl gives Carl with no email; dina gives Dina marked inactive; nobody gives no row.',
+      fn: async () => {
+        await db.query(`update public.tenants set email = 'Ben@Gmail.com' where tenant_id = $1`, [ids.t_ben]);
+        await db.query(`update public.billing_settings set owner_email = 'brian@gmail.com'`);
+        await db.query(`update public.tenants set email = null where tenant_id = $1`, [ids.t_carl]);
+        await db.query(`update public.profiles set status = 'inactive' where id = $1`, [ids.dina]);
+        const find = async (who) => (await as('server', `select username, email, status::text from public.reset_target($1)`, [who])).rows;
+        eq(JSON.stringify(await find('ben@gmail.com')), JSON.stringify([{ username: 'benny', email: 'Ben@Gmail.com', status: 'active' }]), 'tenant by email');
+        eq(JSON.stringify(await find('BENNY')), JSON.stringify([{ username: 'benny', email: 'Ben@Gmail.com', status: 'active' }]), 'tenant by username');
+        eq(JSON.stringify(await find('Brian@Gmail.com')), JSON.stringify([{ username: 'owner', email: 'brian@gmail.com', status: 'active' }]), 'owner by email');
+        eq((await find('carl'))[0].email, 'null', 'no email');
+        eq((await find('dina'))[0].status, 'inactive', 'inactive');
+        eq((await find('nobody')).length, 0, 'unknown');
+      },
+    },
+    {
+      id: 'BE-IT-682', req: 'FR-036', module: 'M26', title: 'only the service role may call reset_target, since it gives out emails',
+      input: 'As a signed-out visitor and as Ben, call reset_target(benny); then as the service role.',
+      expected: 'The visitor and Ben are refused; the service role gets the row.',
+      fn: async () => {
+        await denied(null, `select * from public.reset_target('benny')`);
+        await denied(ids.ben, `select * from public.reset_target('benny')`);
+        await db.query('savepoint sr');
+        await db.query('set local role service_role');
+        let n = 0;
+        try { n = (await db.query(`select * from public.reset_target('benny')`)).rowCount; } finally {
+          await db.query('rollback to savepoint sr');
+          await db.query('reset role');
+        }
+        eq(n, 1, 'service role');
+      },
+    },
   ];
 }
 

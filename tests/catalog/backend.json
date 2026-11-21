@@ -9258,5 +9258,45 @@
   "input": "Send a code for it.max; POST step \"verify\" with a wrong code 5 times; then with the right code.",
   "expected": "Four \"Wrong or expired code\" answers, then \"Too many wrong tries. Send a new code.\"; the right code also gets 400 \"Too many wrong tries\"; no it.max login.",
   "file": "tests/db/api.mjs"
+ },
+ {
+  "id": "BE-IT-681",
+  "level": "Integration",
+  "requirement": "FR-036",
+  "module": "M26",
+  "description": "reset_target finds the account and its email from a username or an email, for tenants and the owner",
+  "input": "Ben has Ben@Gmail.com, the owner brian@gmail.com, Carl no email, Dina is inactive; as the service role call reset_target with ben@gmail.com, BENNY, Brian@Gmail.com, carl, dina and nobody.",
+  "expected": "ben@gmail.com and BENNY give Ben with Ben@Gmail.com; Brian@Gmail.com gives the owner with brian@gmail.com; carl gives Carl with no email; dina gives Dina marked inactive; nobody gives no row.",
+  "file": "tests/db/backend.mjs"
+ },
+ {
+  "id": "BE-IT-682",
+  "level": "Integration",
+  "requirement": "FR-036",
+  "module": "M26",
+  "description": "only the service role may call reset_target, since it gives out emails",
+  "input": "As a signed-out visitor and as Ben, call reset_target(benny); then as the service role.",
+  "expected": "The visitor and Ben are refused; the service role gets the row.",
+  "file": "tests/db/backend.mjs"
+ },
+ {
+  "id": "BE-IT-683",
+  "level": "Integration",
+  "requirement": "FR-036",
+  "module": "M26",
+  "description": "api/account/forgot emails a code to the account, and the right code sets the new password",
+  "input": "it.ben has the email it.ben@example.test. POST step \"send\" with who it.ben@example.test; read the code; POST step \"reset\" with a wrong code, then the right code and a new password.",
+  "expected": "send 200 with the hidden email; wrong code 400 and the old password still works; right code 200; the new password signs in, the old one does not; one auth_password log row without the password.",
+  "file": "tests/db/api.mjs"
+ },
+ {
+  "id": "BE-IT-684",
+  "level": "Integration",
+  "requirement": "FR-036",
+  "module": "M26",
+  "description": "api/account/forgot gives the same answer for an unknown or inactive account and sends nothing; an account with no email is told to ask the owner",
+  "input": "POST step \"send\" for nobody.here; for it.carl after the owner marks it inactive; for it.joy with no email.",
+  "expected": "nobody.here and inactive it.carl: 200 with the same message and no email sent; it.joy: 409 \"This account has no email. Ask the owner to add your email, then try again.\"",
+  "file": "tests/db/api.mjs"
  }
 ]

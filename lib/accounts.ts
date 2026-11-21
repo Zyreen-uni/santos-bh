@@ -32,3 +32,11 @@ export function checkRegister(f: RegisterInput): string | null {
   if (f.password !== f.confirmPassword) return 'Passwords do not match.';
   return null;
 }
+
+// A new password typed twice (Forgot Password M26, Change Password): one check, one message.
+export function checkNewPassword(password: string, confirm: string): string | null {
+  if (!password || !confirm) return 'Type the new password twice.';
+  if (password.length < MIN_PASSWORD) return `Password must have at least ${MIN_PASSWORD} characters.`;
+  if (password !== confirm) return 'The new passwords do not match.';
+  return null;
+}
