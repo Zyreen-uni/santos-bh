@@ -4,6 +4,7 @@
 // (it.*@santosbh.local) and tenant records, which are removed again at the end, pass or fail.
 import { createServer } from 'vite';
 import { createClient } from '@supabase/supabase-js';
+import { clearMail, latestCode, mailCount } from '../../scripts/mailpit.mjs';
 
 const PASSWORD = 'it-start-2026';
 
@@ -23,6 +24,31 @@ export function apiCases() {
       id: 'BE-IT-658', req: 'FR-031', module: 'M11', title: 'api/account/username changes the profile and the login email together',
       input: 'As it.carl, POST { username: it.carl2 } to api/account/username; then a username already taken.',
       expected: '200; profile it.carl2 and login it.carl2@santosbh.local; it.carl2 signs in, it.carl does not; the taken name gets 409 and changes nothing.',
+    },
+    {
+      id: 'BE-IT-676', req: 'FR-035', module: 'M25', title: 'api/account/register emails a code, and makes the tenant account only after the right code',
+      input: 'POST step "send" with a full form for it.nina (it.nina@example.test); read the code from the mail catcher; POST step "verify" with a wrong code, then the right one.',
+      expected: 'send 200 with the hidden email; one email with a 6-digit code; no account yet; wrong code 400 "Wrong or expired code"; right code 201; it.nina signs in; her tenant record has the name, contact number and email.',
+    },
+    {
+      id: 'BE-IT-677', req: 'FR-035', module: 'M25', title: 'api/account/register refuses an empty box, capital letters, a taken username, a used email and a second code within 60 seconds',
+      input: 'POST step "send" with no email; with username It.Joy; with username it.ben; with the email it.nina already has; then a good form twice in a row.',
+      expected: '400 "Please fill in every box"; 400 "Username must use small letters only."; 409 "Username has already been taken"; 409 "Email has already been used"; 200 then 429 with the seconds to wait, and only one email.',
+    },
+    {
+      id: 'BE-IT-678', req: 'FR-035', module: 'M25', title: 'public sign-up is off, so nobody can skip the email code',
+      input: 'A signed-out visitor calls supabase.auth.signUp for it.skip@santosbh.local.',
+      expected: 'Refused ("Signups not allowed"); no login is made.',
+    },
+    {
+      id: 'BE-IT-679', req: 'FR-035', module: 'M25', title: 'api/account/register refuses at Verify a username or an email that someone took after the code was sent',
+      input: 'Send a code for it.kim; then an account it.kim is made; verify with the right code. Send a code for it.lee (it.lee@example.test); then it.ben gets that email; verify with the right code.',
+      expected: '409 "Username has already been taken" and 409 "Email has already been used"; still only one it.kim login and no it.lee login.',
+    },
+    {
+      id: 'BE-IT-680', req: 'FR-035', module: 'M25', title: 'api/account/register locks a code after 5 wrong tries, so the right code no longer makes the account',
+      input: 'Send a code for it.max; POST step "verify" with a wrong code 5 times; then with the right code.',
+      expected: 'Four "Wrong or expired code" answers, then "Too many wrong tries. Send a new code."; the right code also gets 400 "Too many wrong tries"; no it.max login.',
     },
   ];
 }
@@ -63,6 +89,8 @@ export async function runApiTests({ db, local, record }) {
     const accounts = await load('/api/admin/accounts.ts');
     const password = await load('/api/admin/password.ts');
     const username = await load('/api/account/username.ts');
+    const register = await load('/api/account/register.ts');
+    const mailUrl = local.mailUrl;
 
     await cleanup(db); // anything left by an interrupted run
     await makeUser('it.owner', 'admin');
@@ -111,6 +139,83 @@ export async function runApiTests({ db, local, record }) {
       check(taken.status === 409, `taken: ${taken.status}`);
       check((await db.query(`select username from public.profiles where username = 'it.carl2'`)).rowCount === 1, 'the taken name changed the profile');
     });
+
+    const form = (over = {}) => ({ fullName: 'IT Nina Cruz', username: 'it.nina', contactNumber: '0917 555 0101', email: 'it.nina@example.test', password: PASSWORD, confirmPassword: PASSWORD, ...over });
+
+    await record(cases[3], async () => {
+      await clearMail(mailUrl, 'it.nina@example.test');
+      const sent = await call(register, null, { step: 'send', ...form() });
+      check(sent.status === 200 && sent.body.sentTo === 'i***@example.test', `send: ${sent.status} ${JSON.stringify(sent.body)}`);
+      const code = await latestCode(mailUrl, 'it.nina@example.test');
+      check(/^\d{6}$/.test(code), 'no code in the mail catcher');
+      check(!(await signIn('it.nina', PASSWORD)), 'an account was made before the code');
+      const wrong = await call(register, null, { step: 'verify', ...form(), code: code === '000000' ? '111111' : '000000' });
+      check(wrong.status === 400 && /Wrong or expired code/.test(wrong.body.error), `wrong code: ${wrong.status} ${JSON.stringify(wrong.body)}`);
+      const made = await call(register, null, { step: 'verify', ...form(), code });
+      check(made.status === 201, `verify: ${made.status} ${JSON.stringify(made.body)}`);
+      check(!!(await signIn('it.nina', PASSWORD)), 'it.nina cannot sign in');
+      const t = (await db.query(`select t.full_name, t.contact_number, t.email, p.role from public.tenants t join public.profiles p on p.id = t.user_id where p.username = 'it.nina'`)).rows[0];
+      check(JSON.stringify(t) === JSON.stringify({ full_name: 'IT Nina Cruz', contact_number: '0917 555 0101', email: 'it.nina@example.test', role: 'tenant' }), `record: ${JSON.stringify(t)}`);
+    });
+
+    await record(cases[4], async () => {
+      const send = (over) => call(register, null, { step: 'send', ...form({ username: 'it.joy', email: 'it.joy@example.test', fullName: 'IT Joy Lim', contactNumber: '0917 555 0102', ...over }) });
+      const empty = await send({ email: '' });
+      check(empty.status === 400 && /Please fill in every box/.test(empty.body.error), `empty: ${JSON.stringify(empty.body)}`);
+      const caps = await send({ username: 'It.Joy' });
+      check(caps.status === 400 && caps.body.error === 'Username must use small letters only.', `caps: ${JSON.stringify(caps.body)}`);
+      const taken = await send({ username: 'it.ben' });
+      check(taken.status === 409 && taken.body.error === 'Username has already been taken', `taken: ${JSON.stringify(taken.body)}`);
+      const used = await send({ email: 'IT.Nina@example.test' });
+      check(used.status === 409 && used.body.error === 'Email has already been used', `used email: ${JSON.stringify(used.body)}`);
+      await clearMail(mailUrl, 'it.joy@example.test');
+      const first = await send({});
+      check(first.status === 200, `first: ${first.status} ${JSON.stringify(first.body)}`);
+      const again = await send({});
+      check(again.status === 429 && again.body.wait >= 1 && again.body.wait <= 60, `again: ${again.status} ${JSON.stringify(again.body)}`);
+      check((await latestCode(mailUrl, 'it.joy@example.test')) !== '' && (await mailCount(mailUrl, 'it.joy@example.test')) === 1, 'not exactly one email');
+    });
+
+    await record(cases[6], async () => {
+      const kim = form({ username: 'it.kim', email: 'it.kim@example.test', fullName: 'IT Kim Ong', contactNumber: '0917 555 0104' });
+      await clearMail(mailUrl, kim.email);
+      check((await call(register, null, { step: 'send', ...kim })).status === 200, 'kim send');
+      const kimCode = await latestCode(mailUrl, kim.email);
+      await makeUser('it.kim');
+      const takenName = await call(register, null, { step: 'verify', ...kim, code: kimCode });
+      check(takenName.status === 409 && takenName.body.error === 'Username has already been taken', `username: ${takenName.status} ${JSON.stringify(takenName.body)}`);
+      check((await db.query(`select 1 from auth.users where email = 'it.kim@santosbh.local'`)).rowCount === 1, 'a second it.kim login');
+
+      const lee = form({ username: 'it.lee', email: 'it.lee@example.test', fullName: 'IT Lee Go', contactNumber: '0917 555 0105' });
+      await clearMail(mailUrl, lee.email);
+      check((await call(register, null, { step: 'send', ...lee })).status === 200, 'lee send');
+      const leeCode = await latestCode(mailUrl, lee.email);
+      await db.query(`update public.tenants set email = $1 where user_id = (select id from auth.users where email = 'it.ben@santosbh.local')`, [lee.email]);
+      const usedEmail = await call(register, null, { step: 'verify', ...lee, code: leeCode });
+      check(usedEmail.status === 409 && usedEmail.body.error === 'Email has already been used', `email: ${usedEmail.status} ${JSON.stringify(usedEmail.body)}`);
+      check((await db.query(`select 1 from auth.users where email = 'it.lee@santosbh.local'`)).rowCount === 0, 'an it.lee login was made');
+      await db.query(`update public.tenants set email = null where user_id = (select id from auth.users where email = 'it.ben@santosbh.local')`);
+    });
+
+    await record(cases[7], async () => {
+      const max = form({ username: 'it.max', email: 'it.max@example.test', fullName: 'IT Max Uy', contactNumber: '0917 555 0106' });
+      await clearMail(mailUrl, max.email);
+      check((await call(register, null, { step: 'send', ...max })).status === 200, 'max send');
+      const code = await latestCode(mailUrl, max.email);
+      const wrongCode = code === '000000' ? '111111' : '000000';
+      const answers = [];
+      for (let i = 0; i < 5; i++) answers.push((await call(register, null, { step: 'verify', ...max, code: wrongCode })).body.error);
+      check(answers.slice(0, 4).every((a) => /Wrong or expired code/.test(a)) && answers[4] === 'Too many wrong tries. Send a new code.', `answers: ${JSON.stringify(answers)}`);
+      const right = await call(register, null, { step: 'verify', ...max, code });
+      check(right.status === 400 && right.body.error === 'Too many wrong tries. Send a new code.', `right code after 5: ${right.status} ${JSON.stringify(right.body)}`);
+      check((await db.query(`select 1 from auth.users where email = 'it.max@santosbh.local'`)).rowCount === 0, 'an it.max login was made');
+    });
+
+    await record(cases[5], async () => {
+      const { error } = await anon().auth.signUp({ email: 'it.skip@santosbh.local', password: PASSWORD });
+      check(!!error && /not allowed|disabled/i.test(error.message), `sign-up was not refused: ${error?.message}`);
+      check((await db.query(`select 1 from auth.users where email = 'it.skip@santosbh.local'`)).rowCount === 0, 'a login was made');
+    });
   } finally {
     await vite.close();
     await cleanup(db);
@@ -126,4 +231,5 @@ async function cleanup(db) {
   }
   await db.query(`delete from public.activity_logs where table_name = 'tenants' and new_data->>'full_name' like 'IT %'`);
   await db.query(`delete from auth.users where email like 'it.%@santosbh.local'`);
+  await db.query(`delete from private.email_codes where email like 'it.%'`);
 }

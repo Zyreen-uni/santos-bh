@@ -637,6 +637,90 @@ export function backendCases(db, { as, denied, eq, ids, MONTH, saveBills, ROOMS,
         await denied(ids.ben, `select public.change_username($1, 'bennyboy')`, [ids.ben]);
       },
     },
+    // ---------------------------------------------------------------- 8. M25 register with an email code
+    {
+      id: 'BE-IT-671', req: 'FR-035', module: 'M25', title: 'otp_issue saves one code per 60 seconds per email, and a newer code replaces the older one',
+      input: 'As the service role, otp_issue(nina@gmail.com, register, h1) twice in a row; then make the first code 61 seconds old and ask again with h2.',
+      expected: 'First 0 (saved); second a wait of 1 to 60 seconds and nothing saved; after 60 seconds 0, and the older code is marked used.',
+      fn: async () => {
+        const issue = async (h) => (await as('server', `select public.otp_issue('Nina@Gmail.com', 'register', $1) as w`, [h])).rows[0].w;
+        eq(await issue('h1'), 0, 'first');
+        const wait = await issue('h1b');
+        if (!(wait >= 1 && wait <= 60)) throw new Error(`wait ${wait}`);
+        eq((await db.query(`select count(*)::int as n from private.email_codes where email = 'nina@gmail.com'`)).rows[0].n, 1, 'one row');
+        await db.query(`update private.email_codes set created_at = created_at - interval '61 seconds' where email = 'nina@gmail.com'`);
+        eq(await issue('h2'), 0, 'after 60 s');
+        const rows = (await db.query(`select code_hash, used_at is not null as used from private.email_codes where email = 'nina@gmail.com' order by code_id`)).rows;
+        eq(JSON.stringify(rows), JSON.stringify([{ code_hash: 'h1', used: true }, { code_hash: 'h2', used: false }]), 'older code used up');
+      },
+    },
+    {
+      id: 'BE-IT-672', req: 'FR-035', module: 'M25', title: 'otp_check accepts the right code once, counts wrong tries and locks the code after 5',
+      input: 'Issue h1 for ana@gmail.com; check h1 twice. Issue h2 for joy@gmail.com; check a wrong hash 5 times, then h2.',
+      expected: 'ana: ok, then none (used). joy: wrong 4 times, locked on the 5th, and h2 is then refused as locked.',
+      fn: async () => {
+        const issue = (email, h) => as('server', `select public.otp_issue($1, 'register', $2)`, [email, h]);
+        const check = async (email, h) => (await as('server', `select public.otp_check($1, 'register', $2) as r`, [email, h])).rows[0].r;
+        await issue('ana@gmail.com', 'h1');
+        eq(await check('ANA@gmail.com', 'h1'), 'ok', 'right code');
+        eq(await check('ana@gmail.com', 'h1'), 'none', 'used code');
+        await issue('joy@gmail.com', 'h2');
+        const answers = [];
+        for (let i = 0; i < 5; i++) answers.push(await check('joy@gmail.com', 'bad'));
+        eq(answers.join(','), 'wrong,wrong,wrong,wrong,locked', 'wrong tries');
+        eq(await check('joy@gmail.com', 'h2'), 'locked', 'right code after 5 wrong');
+      },
+    },
+    {
+      id: 'BE-IT-673', req: 'FR-035', module: 'M25', title: 'a code stops working after 10 minutes, and a purpose or email that got no code gives none',
+      input: 'Issue h1 for leo@gmail.com and make it 10 minutes old; check h1. Check h1 for the reset purpose and for an email with no code.',
+      expected: 'expired; none; none.',
+      fn: async () => {
+        await as('server', `select public.otp_issue('leo@gmail.com', 'register', 'h1')`);
+        eq((await db.query(`select expires_at - created_at = interval '10 minutes' as ok from private.email_codes where email = 'leo@gmail.com'`)).rows[0].ok, true, '10 minutes');
+        await db.query(`update private.email_codes set expires_at = now() - interval '1 second' where email = 'leo@gmail.com'`);
+        const check = async (email, purpose) => (await as('server', `select public.otp_check($1, $2, 'h1') as r`, [email, purpose])).rows[0].r;
+        eq(await check('leo@gmail.com', 'register'), 'expired', 'late');
+        eq(await check('leo@gmail.com', 'reset'), 'none', 'other purpose');
+        eq(await check('nobody@gmail.com', 'register'), 'none', 'no code');
+      },
+    },
+    {
+      id: 'BE-IT-674', req: 'FR-035', module: 'M25', title: 'only the service role reaches the codes: visitors and signed-in users cannot read them or call the code functions',
+      input: 'As a signed-out visitor and as Ben: select from private.email_codes; call otp_issue, otp_check and register_taken.',
+      expected: 'Every one is refused (no privilege); the service role may call all three.',
+      fn: async () => {
+        for (const who of [null, ids.ben]) {
+          await denied(who, `select * from private.email_codes`);
+          await denied(who, `select public.otp_issue('x@gmail.com', 'register', 'h')`);
+          await denied(who, `select public.otp_check('x@gmail.com', 'register', 'h')`);
+          await denied(who, `select public.register_taken('carl', 'x@gmail.com')`);
+        }
+        // The api functions use the service role, which may call them.
+        await db.query('savepoint sr');
+        await db.query('set local role service_role');
+        try {
+          await db.query(`select public.otp_issue('sr@gmail.com', 'register', 'h'), public.otp_check('sr@gmail.com', 'register', 'h'), public.register_taken('carl', 'sr@gmail.com')`);
+        } finally {
+          await db.query('rollback to savepoint sr');
+          await db.query('reset role');
+        }
+      },
+    },
+    {
+      id: 'BE-IT-675', req: 'FR-035', module: 'M25', title: 'register_taken tells a used username or email (tenant or owner, any letter case) before a code is sent',
+      input: 'Ben has ben@gmail.com and the owner brian@gmail.com; as the service role call register_taken with (CARL, new@gmail.com), (nina, BEN@gmail.com), (nina, Brian@Gmail.com), (nina, new@gmail.com).',
+      expected: 'username; email; email; null.',
+      fn: async () => {
+        await db.query(`update public.tenants set email = 'ben@gmail.com' where tenant_id = $1`, [ids.t_ben]);
+        await db.query(`update public.billing_settings set owner_email = 'brian@gmail.com'`);
+        const taken = async (u, e) => (await as('server', `select public.register_taken($1, $2) as t`, [u, e])).rows[0].t;
+        eq(await taken('CARL', 'new@gmail.com'), 'username', 'username');
+        eq(await taken('nina', 'BEN@gmail.com'), 'email', 'tenant email');
+        eq(await taken('nina', 'Brian@Gmail.com'), 'email', 'owner email');
+        eq(await taken('nina', 'new@gmail.com'), 'null', 'free');
+      },
+    },
   ];
 }
 

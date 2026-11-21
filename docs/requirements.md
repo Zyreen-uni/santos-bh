@@ -37,6 +37,7 @@ Source: docs/reference/paper/SantosBoardingHouse-revised-preview.pdf. Every modu
 - FR-032 (MEDIUM): The system shall show a tenant their roommates (name and date started only) and their room's 8 bed spaces, each marked taken, open or not used.
 - FR-033 (HIGH): The system shall allow the admin to set the GCash account name and number in Settings, and show them to tenants on My Payments when they send a GCash proof.
 - FR-034 (HIGH): The system shall allow users to log in with their username or their email and password, keep one account per email, and refuse a username that is taken with the message "Username has already been taken".
+- FR-035 (HIGH): The system shall require every Register field, refuse a username with capital letters, email a 6-digit code to the new tenant, and create the account only after the right code is typed (the code works for 10 minutes and 5 tries; a new code can be asked for every 60 seconds).
 
 ## Non-functional requirements
 - NFR-001 Usability: The system shall use a simple, intuitive interface that admins and tenants can operate without training.

@@ -1,15 +1,14 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 
-const signUp = vi.fn();
-const signOut = vi.fn();
-const rpc = vi.fn(async () => ({ data: null, error: null }));
-vi.mock('@/lib/supabase', () => ({
-  supabase: { auth: { signUp: (...a: unknown[]) => signUp(...a), signOut: () => signOut() }, rpc: (...a: unknown[]) => rpc(...(a as [])) },
-  loginEmail: (u: string) => `${u.toLowerCase()}@santosbh.local`,
-}));
+// M25 (FR-035): Register sends the form to api/account/register in two steps. Step "send" emails a code; step
+// "verify" checks it and only then makes the account. fetch is faked here; the real api is tested in tests/db.
+const fetchMock = vi.fn();
+vi.stubGlobal('fetch', fetchMock);
+const reply = (status: number, body: Record<string, unknown>) => Promise.resolve({ ok: status < 300, status, json: async () => body });
+const calls = () => fetchMock.mock.calls.map(([url, init]) => ({ url, body: JSON.parse((init as RequestInit).body as string) }));
 
 const { default: RegisterPage } = await import('@/pages/RegisterPage');
 
@@ -36,10 +35,23 @@ async function fill(values: Record<string, string>) {
 
 const GOOD = {
   'Full Name': 'Nina Cruz', Username: 'nina.cruz', 'Contact #': '0917 000 1111',
-  Email: '', Password: 'password1', 'Confirm Password': 'password1',
+  Email: 'nina.cruz@gmail.com', Password: 'password1', 'Confirm Password': 'password1',
+};
+const FORM = {
+  fullName: 'Nina Cruz', username: 'nina.cruz', contactNumber: '0917 000 1111',
+  email: 'nina.cruz@gmail.com', password: 'password1', confirmPassword: 'password1',
 };
 
-beforeEach(() => vi.clearAllMocks());
+async function toCodeStep() {
+  fetchMock.mockReturnValueOnce(reply(200, { sentTo: 'n***@gmail.com' }));
+  renderRegister();
+  await fill(GOOD);
+  await userEvent.click(screen.getByRole('button', { name: 'Register' }));
+  await screen.findByRole('heading', { name: 'Verify your email' });
+}
+
+beforeEach(() => fetchMock.mockReset());
+afterEach(() => vi.useRealTimers());
 
 describe('RegisterPage', () => {
   it('has the fields of C-Register in order', () => {
@@ -55,47 +67,101 @@ describe('RegisterPage', () => {
     const dialog = screen.getByRole('dialog');
     expect(dialog).toHaveTextContent('Invalid Input');
     expect(dialog).toHaveTextContent('Passwords do not match.');
-    expect(signUp).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'OK' }));
     expect(screen.getByLabelText('Full Name')).toHaveValue('Nina Cruz');
   });
 
-  it('saves the account, signs out, shows "Registration Successful" and OK opens Login', async () => {
-    signUp.mockResolvedValueOnce({ error: null });
+  it('M25: refuses the form when any box is empty, email too, and sends nothing', async () => {
+    for (const empty of Object.keys(GOOD)) {
+      const view = renderRegister();
+      await fill({ ...GOOD, [empty]: '' });
+      await userEvent.click(screen.getByRole('button', { name: 'Register' }));
+      expect(screen.getByRole('dialog')).toHaveTextContent('Please fill in every box');
+      view.unmount();
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('M25: refuses a username with capital letters and sends nothing', async () => {
     renderRegister();
-    await fill(GOOD);
+    await fill({ ...GOOD, Username: 'Nina.Cruz' });
     await userEvent.click(screen.getByRole('button', { name: 'Register' }));
-    expect(signUp).toHaveBeenCalledWith({
-      email: 'nina.cruz@santosbh.local',
-      password: 'password1',
-      options: { data: { full_name: 'Nina Cruz', contact_number: '0917 000 1111', email: null } },
-    });
-    expect(signOut).toHaveBeenCalled();
+    expect(screen.getByRole('dialog')).toHaveTextContent('Username must use small letters only.');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('M25: Register asks for a code and shows "Verify your email" with the hidden email; Resend waits 60 seconds', async () => {
+    await toCodeStep();
+    expect(calls()).toEqual([{ url: '/api/account/register', body: { step: 'send', ...FORM } }]);
+    expect(screen.getByText(/We sent a 6-digit code to n\*\*\*@gmail.com/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Resend code \(60s\)/ })).toBeDisabled();
+    expect(screen.getByLabelText('Code')).toBeRequired();
+  });
+
+  it('M25: the right code makes the account, "Registration Successful", and OK opens Login', async () => {
+    await toCodeStep();
+    fetchMock.mockReturnValueOnce(reply(201, { username: 'nina.cruz' }));
+    await userEvent.type(screen.getByLabelText('Code'), '123456');
+    await userEvent.click(screen.getByRole('button', { name: 'Verify' }));
+    expect(calls()[1]).toEqual({ url: '/api/account/register', body: { step: 'verify', ...FORM, code: '123456' } });
     expect(await screen.findByRole('dialog')).toHaveTextContent('Registration Successful');
     await userEvent.click(screen.getByRole('button', { name: 'OK' }));
     expect(screen.getByRole('heading', { name: 'Login page' })).toBeInTheDocument();
   });
 
-  it('M23: Enter goes box by box (Email included, though optional) and registers on the last one', async () => {
-    signUp.mockResolvedValueOnce({ error: null });
+  it('M25: a wrong code shows the server message and no account; the code box takes digits only', async () => {
+    await toCodeStep();
+    fetchMock.mockReturnValueOnce(reply(400, { error: 'Wrong or expired code. Check the email and try again.' }));
+    await userEvent.type(screen.getByLabelText('Code'), '12ab3456');
+    expect(screen.getByLabelText('Code')).toHaveValue('123456');
+    await userEvent.click(screen.getByRole('button', { name: 'Verify' }));
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Wrong or expired code');
+    expect(screen.queryByText('Registration Successful')).not.toBeInTheDocument();
+  });
+
+  it('M25: Verify with fewer than 6 digits asks for the code and calls nothing', async () => {
+    await toCodeStep();
+    await userEvent.type(screen.getByLabelText('Code'), '123');
+    await userEvent.click(screen.getByRole('button', { name: 'Verify' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('Type the 6-digit code from the email.');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('M25: Back shows the Register form again with the boxes still filled', async () => {
+    await toCodeStep();
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByRole('button', { name: 'Register' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Username')).toHaveValue('nina.cruz');
+    expect(screen.getByLabelText('Email')).toHaveValue('nina.cruz@gmail.com');
+  });
+
+  it('M25: after 60 seconds Resend code sends a new code', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await toCodeStep();
+    // The countdown sets one 1-second timer per tick after each render, so move the clock a second at a time.
+    for (let i = 0; i < 61; i++) await act(async () => { vi.advanceTimersByTime(1000); });
+    fetchMock.mockReturnValueOnce(reply(200, { sentTo: 'n***@gmail.com' }));
+    const resend = screen.getByRole('button', { name: 'Resend code' });
+    expect(resend).toBeEnabled();
+    await userEvent.click(resend);
+    expect(calls()[1].body.step).toBe('send');
+    expect(await screen.findByRole('button', { name: /Resend code \(\d+s\)/ })).toBeDisabled();
+  });
+
+  it('M23: Enter goes box by box and asks for the code on the last one', async () => {
+    fetchMock.mockReturnValueOnce(reply(200, { sentTo: 'n***@gmail.com' }));
     renderRegister();
     await userEvent.click(screen.getByLabelText('Full Name'));
-    const steps: [string, string][] = [
-      ['Full Name', 'Nina Cruz'], ['Username', 'nina.cruz'], ['Contact #', '0917 000 1111'], ['Email', ''],
-      ['Password', 'password1'], ['Confirm Password', 'password1'],
-    ];
+    const steps = Object.entries(GOOD);
     for (const [i, [label, value]] of steps.entries()) {
       expect(screen.getByLabelText(label)).toHaveFocus();
-      if (value) await userEvent.paste(value);
+      await userEvent.paste(value);
       await userEvent.keyboard('{Enter}');
-      if (i < steps.length - 1) expect(signUp).not.toHaveBeenCalled();
+      if (i < steps.length - 1) expect(fetchMock).not.toHaveBeenCalled();
     }
-    expect(signUp).toHaveBeenCalledWith({
-      email: 'nina.cruz@santosbh.local',
-      password: 'password1',
-      options: { data: { full_name: 'Nina Cruz', contact_number: '0917 000 1111', email: null } },
-    });
-    expect(await screen.findByRole('dialog')).toHaveTextContent('Registration Successful');
+    expect(calls()[0].body).toEqual({ step: 'send', ...FORM });
+    expect(await screen.findByRole('heading', { name: 'Verify your email' })).toBeInTheDocument();
   });
 
   it('M23: Enter with every required box filled registers at once, with the same checks as the button', async () => {
@@ -104,42 +170,40 @@ describe('RegisterPage', () => {
     await userEvent.click(screen.getByLabelText('Contact #'));
     await userEvent.keyboard('{Enter}');
     expect(screen.getByRole('dialog')).toHaveTextContent('Passwords do not match.');
-    expect(signUp).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('M23: Next on every box but Confirm Password, which says Go; all but Email are required', () => {
+  it('M23, M25: Next on every box but Confirm Password, which says Go; every box is required', () => {
     renderRegister();
     for (const label of ['Full Name', 'Username', 'Contact #', 'Email', 'Password']) {
       expect(screen.getByLabelText(label)).toHaveAttribute('enterkeyhint', 'next');
     }
     expect(screen.getByLabelText('Confirm Password')).toHaveAttribute('enterkeyhint', 'go');
-    for (const label of ['Full Name', 'Username', 'Contact #', 'Password', 'Confirm Password']) expect(screen.getByLabelText(label)).toBeRequired();
-    expect(screen.getByLabelText('Email')).not.toBeRequired();
+    for (const label of Object.keys(GOOD)) expect(screen.getByLabelText(label)).toBeRequired();
   });
 
-  it('says when the username is taken', async () => {
-    signUp.mockResolvedValueOnce({ error: { message: 'User already registered' } });
+  it('says "Username has already been taken" when the server refuses the username', async () => {
+    fetchMock.mockReturnValueOnce(reply(409, { error: 'Username has already been taken' }));
     renderRegister();
     await fill(GOOD);
     await userEvent.click(screen.getByRole('button', { name: 'Register' }));
     expect(await screen.findByRole('dialog')).toHaveTextContent('Username has already been taken');
+    expect(screen.queryByRole('heading', { name: 'Verify your email' })).not.toBeInTheDocument();
   });
 
-  it('M24: says "Email has already been used" for an email another account has, in any letter case, and does not sign up', async () => {
-    rpc.mockResolvedValueOnce({ data: 'maria.reyes', error: null } as never);
+  it('M24: says "Email has already been used" when the server refuses the email', async () => {
+    fetchMock.mockReturnValueOnce(reply(409, { error: 'Email has already been used' }));
     renderRegister();
     await fill({ ...GOOD, Email: 'MARIA.Reyes@gmail.com' });
     await userEvent.click(screen.getByRole('button', { name: 'Register' }));
     expect(await screen.findByRole('dialog')).toHaveTextContent('Email has already been used');
-    expect(rpc).toHaveBeenCalledWith('login_username', { p_identifier: 'MARIA.Reyes@gmail.com' });
-    expect(signUp).not.toHaveBeenCalled();
   });
 
-  it('M24: maps the database refusal of a used email (a record with no login) to "Email has already been used"', async () => {
-    signUp.mockResolvedValueOnce({ error: { message: 'Database error saving new user' } });
+  it('M25: a lost connection gives a plain message, not a crash', async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
     renderRegister();
-    await fill({ ...GOOD, Email: 'fe@gmail.com' });
+    await fill(GOOD);
     await userEvent.click(screen.getByRole('button', { name: 'Register' }));
-    expect(await screen.findByRole('dialog')).toHaveTextContent('Email has already been used');
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Could not reach the server');
   });
 });

@@ -13,6 +13,6 @@ export function localSupabase() {
     throw new Error('Local Supabase is not running. Start Docker, then run: npx supabase start');
   }
   const s = JSON.parse(out.slice(out.indexOf('{')));
-  cached = { apiUrl: s.API_URL, dbUrl: s.DB_URL, anonKey: s.ANON_KEY, serviceRoleKey: s.SERVICE_ROLE_KEY };
+  cached = { apiUrl: s.API_URL, dbUrl: s.DB_URL, anonKey: s.ANON_KEY, serviceRoleKey: s.SERVICE_ROLE_KEY, mailUrl: s.MAILPIT_URL || s.INBUCKET_URL };
   return cached;
 }

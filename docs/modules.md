@@ -243,7 +243,8 @@ taken-username message, tests.
 ## M25 Register with an email code (FR-035, FR-005)
 Asked by QA on 2026-11-20. Scope: migration for the codes, lib/otp.ts, lib/mail.ts, api/account/register-*.ts,
 RegisterPage, tests.
-- Email is required on Register. Register checks the form, the username and the email, then emails a 6-digit code.
+- Every box on Register is required, email too. A username with capital letters is refused: "Username must use small
+  letters only." Register checks the form, the username and the email, then emails a 6-digit code.
 - Step 2 "Verify your email": the code, Verify, Resend code (after 60 s), Back. A right code creates the account
   (service role, so the existing trigger makes the profile and tenant record); then "Registration Successful".
 - Codes: hashed, 10 minutes, 5 tries, newest wins, one send per 60 s per email. Stored in private.email_codes, only
@@ -262,14 +263,15 @@ Asked by QA on 2026-11-20. Scope: ForgotPasswordPage, api/account/forgot-*.ts, t
 - The reset is written to the history logs without the password.
 - Checks: unit, api/db (as M25, plus the old password stops working), e2e full flow on the 3 widths.
 
-## M27 QA test case workbook (QA 2026-11-20)
-Scope: tests/catalog/testcases.json, scripts/testcases.mjs, npm script report:testcases, a unit test. No app code.
-- Source: QA's "TestCase 1 - edited.xlsx" (193 cases), extracted once to tests/catalog/testcases.json and edited.
-- Register before Login; modules in order with the role in Product Module (Owner; Tenant and Tenant Manager together;
-  Utility Billing split into Owner and Tenant Manager); Manage Tenants (Owner) has only Add Tenant, Assign Manager,
-  Search and Filter (login and profile cases move to "Tenant Profile and Login (Owner)"); new cases for M24 to M26;
-  one test case for every button.
-- reports/TestCases.xlsx: every case the same size, landscape long bond (8.5x13, paper size 14), 4 cases per page
-  (2 by 2), bold labels highlighted.
-- Checks: unit test on the JSON (fields, unique ids, order, button coverage) and on the built file (page setup,
-  breaks, fills, equal blocks).
+## M27 Add Tenant from registered accounts, unique tenant details (FR-037, FR-005, FR-007)
+Asked by QA on 2026-11-20, scope set by the human on 2026-11-21. Scope: migration, TenantsPage, api/admin/accounts.ts,
+api/admin/password.ts, register checks, tests.
+- Add Tenant lists the registered accounts that have no room yet (search by name or username), then Room and Date
+  Started. Saving gives that tenant the room; no new tenant record and no login is made by the owner.
+- Create Login and Reset Password are gone from Manage Tenants (buttons and api functions removed, with their tests
+  replaced). Forgot Password (M26) is the way back in.
+- No two active tenants share a full name (any letter case and spaces), an email or a contact number (digits only).
+  Register, Edit Tenant and My Profile refuse a used one with "Full name has already been used", "Email has already
+  been used" or "Contact number has already been used". Marking a tenant inactive frees them.
+- Checks: db tests for the unique rules (active only) and the room assignment; unit tests; e2e: a new tenant registers,
+  the owner adds them to a room, they see the room; used name, email and number refused.

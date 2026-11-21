@@ -1,7 +1,7 @@
 # Notes
 
-Current module: M25 (QA fixes M24 to M27, asked 2026-11-20; plan in docs/modules.md). docs/NEEDS_HUMAN.md still holds the older deploy steps.
-Last green test count: 1186 (220 unit, 633 db, 333 e2e incl. 3 seed steps)
+Current module: M26 (QA fixes M24 to M27, asked 2026-11-20, app changes confirmed 2026-11-21; plan in docs/modules.md). docs/NEEDS_HUMAN.md still holds the older deploy steps.
+Last green test count: 1219 (234 unit, 643 db, 342 e2e incl. 3 seed steps)
 Open problems: none (the red verify of 2026-10-29 is fixed, see "M21 status")
 
 ## Local setup facts (read after a context reset)
@@ -397,3 +397,19 @@ Open problems: none (the red verify of 2026-10-29 is fixed, see "M21 status")
   for usernames). No new public table: the codes live in a private schema, so the RLS matrix ids and the backup list
   stay as they are.
 - M24 done 2026-11-20: login by username or email, unique email, owner email in Settings, "Username has already been taken". 220 unit, 633 db, 333 e2e.
+- 2026-11-20: the human first kept the QA list to the Excel; the repo went back to 2d3e336 and only the Excel was made.
+- 2026-11-21: the human asked for the app changes after all. M24 is back (cherry-picked 910829b). New scope (docs/decisions.md):
+  every Register box required, capital letters refused, Add Tenant picks a registered account (no Create Login /
+  Reset Password in Manage Tenants), unique full name / email / contact number among active tenants. M27 is now that
+  change; the Excel stays outside the module loop.
+
+## M25 plan (Register with an email code)
+- lib/otp.ts (code, keyed hash, messages), lib/mail.ts (nodemailer: Gmail SMTP in production, Mailpit locally on
+  55325), migration 20261121000000_email_codes.sql (private.email_codes, otp_issue, otp_check, register_taken; service
+  role only), api/account/register.ts (send, verify), RegisterPage step 2 "Verify your email" (Code, Verify, Resend code
+  after 60 s, Back). checkRegister moves to lib/accounts.ts so the page and the api share it.
+- supabase/config.toml: Mailpit SMTP port 55325 open; public sign-up off (Register cannot skip the code).
+- Tests: unit (RegisterPage, validation, otp), db BE-IT-671..675, api BE-IT-676..680 (real Mailpit), e2e m25 + the
+  register steps in m01, m10, m23.
+- M25 done 2026-11-21: Register emails a 6-digit code (Mailpit locally, Gmail SMTP live), every box required, no capital
+  letters, public sign-up off. 234 unit, 643 db, 342 e2e. Review PASS (second round: added BE-IT-679, 680).

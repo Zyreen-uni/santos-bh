@@ -117,7 +117,9 @@ const cronSecret = envFile('.env.local').CRON_SECRET || randomBytes(24).toString
 writeFileSync('.env.local', [
   '# Local Supabase (npx supabase start). Written by npm run seed. Git-ignored.',
   `VITE_SUPABASE_URL=${local.apiUrl}`, `VITE_SUPABASE_ANON_KEY=${local.anonKey}`,
-  `SUPABASE_URL=${local.apiUrl}`, `SUPABASE_SERVICE_ROLE_KEY=${local.serviceRoleKey}`, `CRON_SECRET=${cronSecret}`, '',
+  `SUPABASE_URL=${local.apiUrl}`, `SUPABASE_SERVICE_ROLE_KEY=${local.serviceRoleKey}`, `CRON_SECRET=${cronSecret}`,
+  // M25: the local mail catcher, where the e2e tests read the email codes.
+  `MAILPIT_URL=${local.mailUrl}`, '',
 ].join('\n'));
 
 const admin = createClient(local.apiUrl, local.serviceRoleKey, { auth: { autoRefreshToken: false, persistSession: false } });

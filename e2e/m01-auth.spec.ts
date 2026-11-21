@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures';
-import { expectNoHorizontalScroll, login, openMenu, passwordFor, screen } from './helpers';
+import { expectNoHorizontalScroll, login, openMenu, passwordFor, screen, verifyEmailCode } from './helpers';
 
 // M1 Login, Register and the app shell (FR-016, FR-005 register, NFR-003). Flowchart page 1.
 
@@ -63,6 +63,7 @@ test('register shows "Invalid Input" when the passwords do not match', async ({ 
   await page.getByLabel('Full Name').fill('Nina Cruz');
   await page.getByLabel('Username', { exact: true }).fill('nina.cruz');
   await page.getByLabel('Contact #').fill('0917 000 1111');
+  await page.getByLabel('Email').fill('nina.cruz@gmail.com');
   await page.getByLabel('Password', { exact: true }).fill('password1');
   await page.getByLabel('Confirm Password', { exact: true }).fill('password2');
   await page.getByRole('button', { name: 'Register' }).click();
@@ -76,6 +77,7 @@ test('register shows "Invalid Input" when the passwords do not match', async ({ 
 
 test('register a new tenant, then log in as that tenant', async ({ page }, info) => {
   const username = `new.${info.project.name}.${Date.now() % 1_000_000}`;
+  const email = `${username}@example.test`;
   const password = 'welcome-2026';
   await page.goto('/login');
   await page.getByRole('link', { name: 'Register' }).click();
@@ -83,11 +85,11 @@ test('register a new tenant, then log in as that tenant', async ({ page }, info)
   await page.getByLabel('Full Name').fill('Nina Cruz');
   await page.getByLabel('Username', { exact: true }).fill(username);
   await page.getByLabel('Contact #').fill('0917 000 1111');
-  await page.getByLabel('Email').fill('nina.cruz@gmail.com');
+  await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByLabel('Confirm Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Register' }).click();
-  await expect(page.getByRole('dialog')).toContainText('Registration Successful');
+  await verifyEmailCode(page, email); // M25: the account is made after the emailed code
   await screen(page, info, 'M1', 'register-success');
   await page.getByRole('button', { name: 'OK' }).click();
   await expect(page).toHaveURL(/\/login$/);
@@ -131,6 +133,7 @@ test('a taken username is refused', async ({ page }) => {
   await page.getByLabel('Full Name').fill('Another Maria');
   await page.getByLabel('Username', { exact: true }).fill('maria.reyes');
   await page.getByLabel('Contact #').fill('0917 000 2222');
+  await page.getByLabel('Email').fill('another.maria@example.test');
   await page.getByLabel('Password', { exact: true }).fill('password1');
   await page.getByLabel('Confirm Password', { exact: true }).fill('password1');
   await page.getByRole('button', { name: 'Register' }).click();

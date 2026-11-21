@@ -27,6 +27,6 @@ Tick a module only after its tests pass, the reviewer wrote reports/reviews/<id>
 - [x] M22 Backup restore
 - [x] M23 Enter key on Login and Register
 - [x] M24 Login with username or email
-- [ ] M25 Register with an email code
+- [x] M25 Register with an email code
 - [ ] M26 Forgot Password with an email code
-- [ ] M27 QA test case workbook
+- [ ] M27 Add Tenant from registered accounts

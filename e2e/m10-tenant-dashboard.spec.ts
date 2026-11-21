@@ -1,6 +1,6 @@
 import type { Page, TestInfo } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { expectNoHorizontalScroll, login, screen } from './helpers';
+import { expectNoHorizontalScroll, login, screen, verifyEmailCode } from './helpers';
 
 // M10 Tenant Dashboard (FR-017, FR-021). Flowchart page 10, design Ten-A, Ten-A-Phone, Ten-A-Phone-Carla.
 
@@ -106,10 +106,13 @@ test('a tenant with no room or bill sees a calm empty dashboard', async ({ page 
   const username = `new.home.${info.project.name}`;
   await page.getByLabel('Full Name').fill('Noel Cruz');
   await page.getByLabel('Username', { exact: true }).fill(username);
+  const email = `${username}.${Date.now() % 100000}@example.test`;
   await page.getByLabel('Contact #').fill('0917 222 3333');
+  await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill('welcome-2026');
   await page.getByLabel('Confirm Password', { exact: true }).fill('welcome-2026');
   await page.getByRole('button', { name: 'Register' }).click();
+  await verifyEmailCode(page, email);
   await page.getByRole('button', { name: 'OK' }).click();
   await login(page, username, 'welcome-2026');
   await expect(page.getByText('No room yet').first()).toBeVisible();

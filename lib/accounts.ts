@@ -4,3 +4,31 @@
 export const USERNAME = /^[a-z0-9._]{4,30}$/;
 export const MIN_PASSWORD = 8; // the same rule in the Register form, Create Login, Reset and Change Password
 export const loginEmail = (username: string) => `${username.toLowerCase()}@santosbh.local`;
+
+export interface RegisterInput {
+  fullName: string;
+  username: string;
+  contactNumber: string;
+  email: string;
+  password: string;
+  confirmPassword: string;
+}
+
+export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// The one check of the Register form (flowchart page 1, M25 FR-035). Returns what is wrong, or null.
+// Every box is required: the email gets the sign-up code. Capital letters in the username are refused, not changed.
+export function checkRegister(f: RegisterInput): string | null {
+  if (!f.fullName.trim() || !f.username.trim() || !f.contactNumber.trim() || !f.email.trim() || !f.password || !f.confirmPassword) {
+    return 'Please fill in every box: full name, username, contact number, email and password.';
+  }
+  if (/[A-Z]/.test(f.username)) return 'Username must use small letters only.';
+  if (!USERNAME.test(f.username.trim())) {
+    return 'Username must be 4 to 30 lowercase letters, numbers, dots or underscores.';
+  }
+  if (!/^[0-9 +()-]{7,20}$/.test(f.contactNumber.trim())) return 'Enter a valid contact number, such as 0917 123 4567.';
+  if (!EMAIL.test(f.email.trim())) return 'Enter a valid email, such as maria@gmail.com.';
+  if (f.password.length < MIN_PASSWORD) return `Password must have at least ${MIN_PASSWORD} characters.`;
+  if (f.password !== f.confirmPassword) return 'Passwords do not match.';
+  return null;
+}

@@ -27,6 +27,41 @@ function testEnv() {
   const text = readFileSync('.env.test', 'utf8');
   return Object.fromEntries(text.split(/\r?\n/).filter((l) => l.includes('=') && !l.startsWith('#')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
 }
+// M25, M26: the local mail catcher (MAILPIT_URL in .env.local, written by npm run seed) holds the email codes.
+function envLocal() {
+  const text = readFileSync('.env.local', 'utf8');
+  return Object.fromEntries(text.split(/\r?\n/).filter((l) => l.includes('=') && !l.startsWith('#')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
+}
+const mailSearch = (to: string) => `${envLocal().MAILPIT_URL}/api/v1/search?query=${encodeURIComponent(`to:"${to}"`)}`;
+
+export async function clearEmails(to: string) {
+  await fetch(mailSearch(to), { method: 'DELETE' });
+}
+
+// The newest code sent to an address (waits up to 10 seconds for it).
+export async function emailCode(to: string) {
+  const until = Date.now() + 10_000;
+  for (;;) {
+    const list = (await (await fetch(`${mailSearch(to)}&limit=1`)).json()) as { messages?: { ID: string }[] };
+    const id = list.messages?.[0]?.ID;
+    if (id) {
+      const msg = (await (await fetch(`${envLocal().MAILPIT_URL}/api/v1/message/${id}`)).json()) as { Text?: string };
+      const m = /Your code is (\d{6})\./.exec(msg.Text ?? '');
+      if (m) return m[1];
+    }
+    if (Date.now() > until) throw new Error(`no code emailed to ${to}`);
+    await new Promise((r) => setTimeout(r, 250));
+  }
+}
+
+// After Register was clicked: types the emailed code on "Verify your email" and waits for "Registration Successful".
+export async function verifyEmailCode(page: Page, email: string) {
+  await expect(page.getByRole('heading', { name: 'Verify your email' })).toBeVisible();
+  await page.getByLabel('Code', { exact: true }).fill(await emailCode(email));
+  await page.getByRole('button', { name: 'Verify' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Registration Successful');
+}
+
 export const passwordFor = (username: string) => (username === 'owner' ? testEnv().OWNER_PASSWORD : testEnv().TENANT_PASSWORD);
 
 export async function login(page: Page, username: string, password = passwordFor(username)) {

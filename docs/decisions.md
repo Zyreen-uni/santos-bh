@@ -77,5 +77,11 @@ These win over anything older in the paper or the reference files.
   tenant record's email, or the owner's email set in Settings ("Your Email").
 - One account per email (any letter case). A taken username reads "Username has already been taken".
 - Codes go by email through Gmail SMTP from the api functions (M25 Register, M26 Forgot Password).
-- The Manage Tenants page keeps Create Login and Reset Password. Only the QA test cases move them out of the Manage
-  Tenants module.
+- 2026-11-21 (human, after first keeping the QA list to the Excel): the app changes are wanted too.
+- Register: every box is required, email too (the code goes there). A username with capital letters is refused
+  ("Username must use small letters only."), not changed quietly.
+- Add Tenant picks a tenant who already registered (an account with no room yet) and gives them a room. The owner no
+  longer types a new tenant or makes logins: Create Login and Reset Password leave Manage Tenants. A tenant who forgets
+  the password uses Forgot Password (M26).
+- No two active tenants may share a full name, an email or a contact number. An inactive tenant's details may be used
+  again.

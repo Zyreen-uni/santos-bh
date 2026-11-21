@@ -9,11 +9,11 @@ const ok: RegisterInput = {
 describe('checkRegister', () => {
   it('accepts a complete form', () => {
     expect(checkRegister(ok)).toBeNull();
-    expect(checkRegister({ ...ok, email: '' })).toBeNull();
   });
 
   it('asks for every required field', () => {
-    for (const key of ['fullName', 'username', 'contactNumber', 'password', 'confirmPassword'] as const) {
+    // M25: email too, since the sign-up code goes there.
+    for (const key of ['fullName', 'username', 'contactNumber', 'email', 'password', 'confirmPassword'] as const) {
       expect(checkRegister({ ...ok, [key]: '' })).toMatch(/fill in/);
     }
     expect(checkRegister({ ...ok, fullName: '   ' })).toMatch(/fill in/);
@@ -22,6 +22,12 @@ describe('checkRegister', () => {
   it('refuses a bad username', () => {
     expect(checkRegister({ ...ok, username: 'ben' })).toMatch(/Username must be 4 to 30/);
     expect(checkRegister({ ...ok, username: 'Maria Reyes' })).toMatch(/Username/);
+  });
+
+  it('M25: refuses capital letters in the username instead of changing them', () => {
+    expect(checkRegister({ ...ok, username: 'Maria.Reyes' })).toBe('Username must use small letters only.');
+    expect(checkRegister({ ...ok, username: 'MARIA' })).toBe('Username must use small letters only.');
+    expect(checkRegister({ ...ok, username: 'maria.reyes2' })).toBeNull();
   });
 
   it('refuses a bad contact number or email', () => {

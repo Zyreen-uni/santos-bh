@@ -9158,5 +9158,105 @@
   "input": "As the service role, change_username(Ben, \"carl\"); then as Ben himself.",
   "expected": "The service role gets \"Username has already been taken\" (23505); Ben may not call it at all.",
   "file": "tests/db/backend.mjs"
+ },
+ {
+  "id": "BE-IT-671",
+  "level": "Integration",
+  "requirement": "FR-035",
+  "module": "M25",
+  "description": "otp_issue saves one code per 60 seconds per email, and a newer code replaces the older one",
+  "input": "As the service role, otp_issue(nina@gmail.com, register, h1) twice in a row; then make the first code 61 seconds old and ask again with h2.",
+  "expected": "First 0 (saved); second a wait of 1 to 60 seconds and nothing saved; after 60 seconds 0, and the older code is marked used.",
+  "file": "tests/db/backend.mjs"
+ },
+ {
+  "id": "BE-IT-672",
+  "level": "Integration",
+  "requirement": "FR-035",
+  "module": "M25",
+  "description": "otp_check accepts the right code once, counts wrong tries and locks the code after 5",
+  "input": "Issue h1 for ana@gmail.com; check h1 twice. Issue h2 for joy@gmail.com; check a wrong hash 5 times, then h2.",
+  "expected": "ana: ok, then none (used). joy: wrong 4 times, locked on the 5th, and h2 is then refused as locked.",
+  "file": "tests/db/backend.mjs"
+ },
+ {
+  "id": "BE-IT-673",
+  "level": "Integration",
+  "requirement": "FR-035",
+  "module": "M25",
+  "description": "a code stops working after 10 minutes, and a purpose or email that got no code gives none",
+  "input": "Issue h1 for leo@gmail.com and make it 10 minutes old; check h1. Check h1 for the reset purpose and for an email with no code.",
+  "expected": "expired; none; none.",
+  "file": "tests/db/backend.mjs"
+ },
+ {
+  "id": "BE-IT-674",
+  "level": "Integration",
+  "requirement": "FR-035",
+  "module": "M25",
+  "description": "only the service role reaches the codes: visitors and signed-in users cannot read them or call the code functions",
+  "input": "As a signed-out visitor and as Ben: select from private.email_codes; call otp_issue, otp_check and register_taken.",
+  "expected": "Every one is refused (no privilege); the service role may call all three.",
+  "file": "tests/db/backend.mjs"
+ },
+ {
+  "id": "BE-IT-675",
+  "level": "Integration",
+  "requirement": "FR-035",
+  "module": "M25",
+  "description": "register_taken tells a used username or email (tenant or owner, any letter case) before a code is sent",
+  "input": "Ben has ben@gmail.com and the owner brian@gmail.com; as the service role call register_taken with (CARL, new@gmail.com), (nina, BEN@gmail.com), (nina, Brian@Gmail.com), (nina, new@gmail.com).",
+  "expected": "username; email; email; null.",
+  "file": "tests/db/backend.mjs"
+ },
+ {
+  "id": "BE-IT-676",
+  "level": "Integration",
+  "requirement": "FR-035",
+  "module": "M25",
+  "description": "api/account/register emails a code, and makes the tenant account only after the right code",
+  "input": "POST step \"send\" with a full form for it.nina (it.nina@example.test); read the code from the mail catcher; POST step \"verify\" with a wrong code, then the right one.",
+  "expected": "send 200 with the hidden email; one email with a 6-digit code; no account yet; wrong code 400 \"Wrong or expired code\"; right code 201; it.nina signs in; her tenant record has the name, contact number and email.",
+  "file": "tests/db/api.mjs"
+ },
+ {
+  "id": "BE-IT-677",
+  "level": "Integration",
+  "requirement": "FR-035",
+  "module": "M25",
+  "description": "api/account/register refuses an empty box, capital letters, a taken username, a used email and a second code within 60 seconds",
+  "input": "POST step \"send\" with no email; with username It.Joy; with username it.ben; with the email it.nina already has; then a good form twice in a row.",
+  "expected": "400 \"Please fill in every box\"; 400 \"Username must use small letters only.\"; 409 \"Username has already been taken\"; 409 \"Email has already been used\"; 200 then 429 with the seconds to wait, and only one email.",
+  "file": "tests/db/api.mjs"
+ },
+ {
+  "id": "BE-IT-678",
+  "level": "Integration",
+  "requirement": "FR-035",
+  "module": "M25",
+  "description": "public sign-up is off, so nobody can skip the email code",
+  "input": "A signed-out visitor calls supabase.auth.signUp for it.skip@santosbh.local.",
+  "expected": "Refused (\"Signups not allowed\"); no login is made.",
+  "file": "tests/db/api.mjs"
+ },
+ {
+  "id": "BE-IT-679",
+  "level": "Integration",
+  "requirement": "FR-035",
+  "module": "M25",
+  "description": "api/account/register refuses at Verify a username or an email that someone took after the code was sent",
+  "input": "Send a code for it.kim; then an account it.kim is made; verify with the right code. Send a code for it.lee (it.lee@example.test); then it.ben gets that email; verify with the right code.",
+  "expected": "409 \"Username has already been taken\" and 409 \"Email has already been used\"; still only one it.kim login and no it.lee login.",
+  "file": "tests/db/api.mjs"
+ },
+ {
+  "id": "BE-IT-680",
+  "level": "Integration",
+  "requirement": "FR-035",
+  "module": "M25",
+  "description": "api/account/register locks a code after 5 wrong tries, so the right code no longer makes the account",
+  "input": "Send a code for it.max; POST step \"verify\" with a wrong code 5 times; then with the right code.",
+  "expected": "Four \"Wrong or expired code\" answers, then \"Too many wrong tries. Send a new code.\"; the right code also gets 400 \"Too many wrong tries\"; no it.max login.",
+  "file": "tests/db/api.mjs"
  }
 ]
