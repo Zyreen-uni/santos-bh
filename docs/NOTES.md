@@ -1,7 +1,7 @@
 # Notes
 
-Current module: M27 (QA fixes M24 to M27, asked 2026-11-20, app changes confirmed 2026-11-21; plan in docs/modules.md). docs/NEEDS_HUMAN.md still holds the older deploy steps.
-Last green test count: 1240 (242 unit, 647 db, 351 e2e incl. 3 seed steps)
+Current module: none (M24 to M27 done 2026-11-21; deploy steps in docs/NEEDS_HUMAN.md). docs/NEEDS_HUMAN.md still holds the older deploy steps.
+Last green test count: 1249 (245 unit, 650 db, 354 e2e incl. 3 seed steps)
 Open problems: none (the red verify of 2026-10-29 is fixed, see "M21 status")
 
 ## Local setup facts (read after a context reset)
@@ -423,3 +423,19 @@ Open problems: none (the red verify of 2026-10-29 is fixed, see "M21 status")
 - Tests: unit ForgotPasswordPage, db BE-IT-681, 682, api BE-IT-683, 684, e2e m26 (puts the changed passwords back).
 - M26 done 2026-11-21: Forgot Password by email code for the owner and tenants, same answer for unknown accounts,
   logged without the password. 242 unit, 647 db, 351 e2e. Review PASS.
+
+## M27 plan (Add Tenant from registered accounts, unique tenant details)
+- migration 20261121000200_registered_tenants.sql: add_tenant dropped; assign_registered_tenant(tenant, room, date)
+  (owner, a login, active, no room yet; room rules stay in the triggers); the owner's tenants insert policy dropped
+  (records come only from sign-up); unique indexes on active tenants: full name (case and spaces), email, contact
+  number (digits, 7 or more: Auth-made logins have an empty number and the reference data uses '0917');
+  register_taken also tells full_name and contact; login_username prefers the active record of an email.
+- api/admin/accounts.ts and api/admin/password.ts removed with their unit tests (BE-UT-001..016) and api tests
+  (BE-IT-656, 657). Replaced by unit tests of api/account/register and forgot (BE-UT-056..071), api BE-IT-688, 689,
+  db BE-IT-685..687, BE-IT-065 and 139 rewritten for assign_registered_tenant, RLS matrix: nobody inserts tenants.
+- TenantsPage: Add Tenant = Registered Tenant + Room + Date Started; no Create Login / Reset Password; Edit Tenant only
+  edits. Plain messages for the three unique rules (plainError, register).
+- e2e: m03 tenants register first (emailed code), then the owner adds them; m19 owner reset replaced by the owner
+  adding Ben's email and Ben using Forgot Password; the old owner API answers 404.
+- M27 done 2026-11-21: Add Tenant picks a registered account, owner login tools removed, unique full name / email /
+  contact number among active tenants. 245 unit, 650 db, 354 e2e. Review PASS (second round: two stale comments).

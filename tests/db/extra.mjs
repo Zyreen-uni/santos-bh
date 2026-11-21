@@ -42,7 +42,8 @@ export function extraTests(db, { as, denied, eq, ids, MONTH, saveBills, ROOMS, b
       eq(/Room 101 is full/.test(err.message), true, `full message: ${err.message}`);
       // A full room with 8 beds: fill 203 with 8 tenants, the 9th is refused.
       for (let i = 0; i < 8; i++) {
-        const t = (await as(ids.owner, `insert into public.tenants (full_name, contact_number) values ($1, '0917') returning tenant_id`, [`T${i}`])).rows[0].tenant_id;
+        // M27: tenant records come from sign-up, not from the owner, so they are made as the server here.
+        const t = (await db.query(`insert into public.tenants (full_name, contact_number) values ($1, '0917') returning tenant_id`, [`T${i}`])).rows[0].tenant_id;
         await as(ids.owner, `insert into public.room_assignments (tenant_id, room_id) values ($1, $2)`, [t, ids.r203]);
       }
       await denied(ids.owner, `insert into public.room_assignments (tenant_id, room_id) values ($1, $2)`, [ids.t_fe, ids.r203]);
@@ -71,8 +72,9 @@ export function extraTests(db, { as, denied, eq, ids, MONTH, saveBills, ROOMS, b
       eq((await db.query(`select public.room_occupants($1) as n`, [ids.r101])).rows[0].n, 1, 'room 101 has one tenant left');
       eq((await db.query(`select status from public.profiles where id = $1`, [ids.ben])).rows[0].status, 'inactive', 'login ended');
     },
-    'BE-IT-063 M3 owner adds a tenant with a room and sees the rental history': async () => {
-      const t = (await as(ids.owner, `insert into public.tenants (full_name, contact_number) values ('Paolo Ramos', '0956 678 9012') returning tenant_id`)).rows[0].tenant_id;
+    'BE-IT-063 M3 owner gives a registered tenant a room and sees the rental history': async () => {
+      // M27: the record comes from sign-up (made as the server here); the owner gives the rooms.
+      const t = (await db.query(`insert into public.tenants (full_name, contact_number) values ('Paolo Ramos', '0956 678 9012') returning tenant_id`)).rows[0].tenant_id;
       await as(ids.owner, `insert into public.room_assignments (tenant_id, room_id, date_started) values ($1, $2, '2026-01-06')`, [t, ids.r203]);
       const cur = (await db.query(`select assignment_id from public.room_assignments where tenant_id = $1`, [t])).rows[0].assignment_id;
       await as(ids.owner, `update public.room_assignments set date_ended = '2026-05-31' where assignment_id = $1`, [cur]);
@@ -88,17 +90,19 @@ export function extraTests(db, { as, denied, eq, ids, MONTH, saveBills, ROOMS, b
       eq((await as(ids.ben, `select * from public.room_assignments where tenant_id = $1`, [ids.t_anna])).rowCount, 0, 'other history');
       eq((await as(ids.ben, `select * from public.profiles where id = $1`, [ids.anna])).rowCount, 0, 'other profile');
     },
-    'BE-IT-065 M3 add_tenant saves the tenant and the room together; a full room saves neither': async () => {
-      const id = (await as(ids.owner, `select public.add_tenant('Paolo Ramos', '0956 678 9012', $1, '2026-10-19', 'paolo@gmail.com') as id`, [ids.r203])).rows[0].id;
-      const t = (await db.query(`select t.full_name, t.email, ra.room_id, ra.date_started from public.tenants t
-        join public.room_assignments ra using (tenant_id) where t.tenant_id = $1`, [id])).rows[0];
-      eq(t.full_name, 'Paolo Ramos', 'name'); eq(t.email, 'paolo@gmail.com', 'email'); eq(t.room_id, ids.r203, 'room');
-      eq(t.date_started.toISOString().slice(0, 10), '2026-10-19', 'date started');
+    'BE-IT-065 M27 assign_registered_tenant gives a registered tenant a room; a full room, a record with no login or a tenant caller saves nothing': async () => {
+      await db.query(`update public.room_assignments set date_ended = date_started where tenant_id = $1 and date_ended is null`, [ids.t_dina]);
+      await as(ids.owner, `select public.assign_registered_tenant($1, $2, '2026-10-19')`, [ids.t_dina, ids.r203]);
+      const t = (await db.query(`select room_id, date_started from public.room_assignments where tenant_id = $1 and date_ended is null`, [ids.t_dina])).rows[0];
+      eq(t.room_id, ids.r203, 'room'); eq(t.date_started.toISOString().slice(0, 10), '2026-10-19', 'date started');
       await as(ids.owner, `update public.rooms set capacity = 2 where room_id = $1`, [ids.r101]);
-      const before = (await db.query(`select count(*)::int as n from public.tenants`)).rows[0].n;
-      await denied(ids.owner, `select public.add_tenant('Full Room', '0917 000 0000', $1, '2026-10-19')`, [ids.r101]);
-      eq((await db.query(`select count(*)::int as n from public.tenants`)).rows[0].n, before, 'no half-saved tenant');
-      await denied(ids.ben, `select public.add_tenant('X', '0917 000 0000', $1, '2026-10-19')`, [ids.r203]);
+      const before = await db.query(`select count(*)::int as n from public.room_assignments`);
+      await db.query(`update public.room_assignments set date_ended = date_started where tenant_id = $1 and date_ended is null`, [ids.t_carl]);
+      await denied(ids.owner, `select public.assign_registered_tenant($1, $2, '2026-10-19')`, [ids.t_carl, ids.r101]);
+      const fe = await denied(ids.owner, `select public.assign_registered_tenant($1, $2, '2026-10-19')`, [ids.t_fe, ids.r203]);
+      eq(/registered an account/.test(fe.message), true, `no login: ${fe.message}`);
+      await denied(ids.ben, `select public.assign_registered_tenant($1, $2, '2026-10-19')`, [ids.t_carl, ids.r203]);
+      eq((await db.query(`select count(*)::int as n from public.room_assignments`)).rows[0].n, before.rows[0].n, 'nothing saved');
     },
     'BE-IT-066 M3 move_tenant ends the old stay the day before and starts the new one': async () => {
       await db.query(`update public.room_assignments set date_started = '2026-06-01' where tenant_id = $1`, [ids.t_ben]);

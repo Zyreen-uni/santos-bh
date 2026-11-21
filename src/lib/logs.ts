@@ -108,7 +108,7 @@ export function describe(l: RawLog, names: Names): Log {
     case 'concerns': record = `Concern ${concernCode(Number(l.record_id))}`; break;
     case 'concern_messages': record = `Concern ${concernCode(Number(row.concern_id))}`; break;
     case 'announcements': record = `Announcement${row.title ? `, ${row.title}` : ''}`; break;
-    // api/admin/password writes this row (M19); it never holds the password itself.
+    // A password reset by email code (M26) writes this row, and older owner resets (M19) may still be here. Never the password itself.
     case 'auth_password': record = `Password, ${tenant ?? ''}`.replace(/, $/, ''); break;
     default: record = `${l.table_name} ${l.record_id}`;
   }

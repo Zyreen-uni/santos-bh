@@ -13,7 +13,7 @@ extra.mjs: the module checks, named by module), e2e tests in e2e.
 | FR-002 | Owner adds, edits, deactivates and views rooms | M2 | e2e/m02-rooms.spec.ts; tests/unit/rooms.test.ts | Pass |
 | FR-003 | Room availability, occupancy, rent per tenant, capacity | M2 | e2e/m02-rooms.spec.ts ("view a room"); tests/unit/rooms.test.ts | Pass |
 | FR-004 | Tenant information and room assignment | M3 | e2e/m03-tenants.spec.ts; tests/unit/tenants.test.ts; db "M3" checks | Pass |
-| FR-005 | Tenants register; owner adds, edits, views, deactivates tenants | M1, M3 | e2e/m01-auth.spec.ts (register); e2e/m03-tenants.spec.ts; tests/unit/RegisterPage.test.tsx | Pass |
+| FR-005 | Tenants register; owner adds registered tenants to rooms, edits, views, deactivates | M1, M3, M25, M27 | e2e/m01-auth.spec.ts (register); e2e/m03-tenants.spec.ts; tests/unit/RegisterPage.test.tsx; tests/unit/tenants.test.ts | Pass |
 | FR-006 | Assign tenants to rooms, rental history | M3 | e2e/m03-tenants.spec.ts ("view a tenant profile with the rental history", "move rooms") | Pass |
 | FR-007 | Monthly bills and payments recorded | M6 | e2e/m06-payments.spec.ts; tests/unit/payments.test.ts; db "M6" checks | Pass |
 | FR-008 | Tenant sees bill breakdown, history, balance, due date, status, receipts | M12 | e2e/m12-my-payments.spec.ts; tests/unit/myPayments.test.ts | Pass |
@@ -36,7 +36,7 @@ extra.mjs: the module checks, named by module), e2e tests in e2e.
 | FR-025 | History logs: owner all, tenant own | M14 | e2e/m14-history-logs.spec.ts; tests/unit/logs.test.ts; db "M14" checks | Pass |
 | FR-026 | Owner downloads GCash proofs, one or a month's ZIP | M6 | e2e/m06-payments.spec.ts (ZIP and single download) | Pass |
 | FR-027 | Every active tenant's bill exists from the 1st; the month's split is a fixed snapshot | M18 | tests/db/extra.mjs ("M18 ..." checks: rent-only bills, shares later, joiner, leaver, mover, kept bills, month_split, refusals); tests/unit/crons.test.ts (bills before overdue); tests/unit/utility.test.ts (kept notice); e2e/m05-utility.spec.ts (kept bills named); e2e/m06-payments.spec.ts (joiner bills) | Pass |
-| FR-028 | Owner resets a tenant's password; every user changes their own | M19 | tests/unit/adminPassword.test.ts (401, 403, 400, 404, 409, 200, no password in the log); tests/unit/passwords.test.ts; e2e/m19-passwords.spec.ts (reset, tenant change, owner change, tenant refused) | Pass |
+| FR-028 | Every user changes their own password; a forgotten one is reset by email code (the owner's Reset Password was removed in M27) | M19, M26, M27 | tests/unit/passwords.test.ts; tests/unit/backendForgot.test.ts; e2e/m19-passwords.spec.ts (owner adds the email and the tenant uses Forgot Password, tenant change, owner change, old owner API gone) | Pass |
 | FR-029 | Owner records a cash or GCash payment; paid with a receipt at once; not above the balance | M6 | e2e/m06-payments.spec.ts (Record Payment); tests/db/extra.mjs ("M6 record_payment ..." and "M7 record_payment refuses an amount above the balance"); tests/unit/payments.test.ts | Pass |
 | FR-030 | Concerns are a conversation between the tenant and the owner | M7, M13 | e2e/m07-concerns.spec.ts; e2e/m13-my-concerns.spec.ts; tests/db/extra.mjs ("M7 ..." checks); tests/unit/concerns.test.ts | Pass |
 | FR-031 | A tenant changes their own username, which becomes the login | M11 | e2e/m11-profile.spec.ts ("a new username becomes the login"); tests/db/extra.mjs ("M11 change_username ..."); tests/unit/profile.test.ts | Pass |
@@ -45,6 +45,7 @@ extra.mjs: the module checks, named by module), e2e tests in e2e.
 | FR-034 | Log in with username or email; one account per email; "Username has already been taken" | M24 | e2e/m24-email-login.spec.ts; tests/unit/LoginPage.test.tsx (M24 cases); tests/unit/settings.test.ts (checkOwnerEmail); tests/unit/utils.test.ts (plainError); tests/db/backend.mjs (BE-IT-666 to 670) | Pass |
 | FR-035 | Register: every box required, no capital letters in the username, account made only after the emailed 6-digit code (10 minutes, 5 tries, resend after 60 s) | M25 | e2e/m25-register-code.spec.ts; tests/unit/RegisterPage.test.tsx; tests/unit/validation.test.ts; tests/unit/otp.test.ts; tests/db/backend.mjs (BE-IT-671 to 675); tests/db/api.mjs (BE-IT-676 to 680) | Pass |
 | FR-036 | Forgot Password: a 6-digit code to the account's email (asked by username or email), then a new password; same answer for unknown or inactive accounts; logged without the password | M26 | e2e/m26-forgot-password.spec.ts; tests/unit/ForgotPasswordPage.test.tsx; tests/db/backend.mjs (BE-IT-681, 682); tests/db/api.mjs (BE-IT-683, 684) | Pass |
+| FR-037 | Add Tenant only from registered accounts (no owner-made records or logins); no two active tenants share a full name, email or contact number | M27 | e2e/m03-tenants.spec.ts; tests/unit/tenants.test.ts; tests/unit/utils.test.ts; tests/unit/backendRegister.test.ts; tests/db/extra.mjs (BE-IT-065); tests/db/backend.mjs (BE-IT-139, 685 to 687); tests/db/api.mjs (BE-IT-688, 689) | Pass |
 
 ## Non-functional requirements
 

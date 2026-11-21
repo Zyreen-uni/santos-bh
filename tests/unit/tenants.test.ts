@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkTenant, openRooms, shortDate, slotsLabel, type Tenant, type TenantForm } from '@/lib/tenants';
+import { checkAddTenant, checkTenant, openRooms, shortDate, slotsLabel, waitingForRoom, type Tenant, type TenantForm } from '@/lib/tenants';
 import type { Room } from '@/lib/rooms';
 
 const room = (n: string, occupants: number, extra: Partial<Room> = {}): Room => ({
@@ -61,5 +61,26 @@ describe('shortDate', () => {
   it('writes dates like the designs, with no time zone shift', () => {
     expect(shortDate('2026-06-01')).toBe('Jun 1, 2026');
     expect(shortDate('2026-01-06')).toBe('Jan 6, 2026');
+  });
+});
+
+describe('M27 Add Tenant from registered accounts', () => {
+  it('lists only active tenants with a login and no room, by name', () => {
+    const t = (id: number, name: string, extra: Partial<Tenant>): Tenant => ({ ...tenant(null), tenant_id: id, full_name: name, ...extra });
+    const list = [
+      t(1, 'Zed Uy', {}), t(2, 'Ana Go', {}), t(3, 'Has Room', { room: ROOMS[0] }), t(4, 'No Login', { user_id: null }),
+      t(5, 'Gone', { status: 'inactive' }),
+    ];
+    expect(waitingForRoom(list).map((x) => x.full_name)).toEqual(['Ana Go', 'Zed Uy']);
+  });
+
+  it('needs a tenant, a free active room and a date', () => {
+    const ok = { tenantId: '9', roomId: '203', dateStarted: '2026-10-19' };
+    expect(checkAddTenant(ok, ROOMS)).toBeNull();
+    expect(checkAddTenant({ ...ok, tenantId: '' }, ROOMS)).toBe('Choose the registered tenant to add.');
+    expect(checkAddTenant({ ...ok, dateStarted: '' }, ROOMS)).toBe('Please choose a room and the date started.');
+    expect(checkAddTenant({ ...ok, dateStarted: '19/10/2026' }, ROOMS)).toBe('Enter the date started.');
+    expect(checkAddTenant({ ...ok, roomId: '201' }, ROOMS)).toBe('Room 201 is full. Choose another room.');
+    expect(checkAddTenant({ ...ok, roomId: '204' }, ROOMS)).toBe('That room is not available.');
   });
 });

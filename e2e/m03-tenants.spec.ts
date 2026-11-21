@@ -1,10 +1,10 @@
 import { expect, shiftClock, test, TODAY } from './fixtures';
 import type { Browser, Locator, Page, TestInfo } from '@playwright/test';
-import { expectNoHorizontalScroll, login, restAsPageUser, screen } from './helpers';
+import { expectNoHorizontalScroll, login, restAsPageUser, screen, verifyEmailCode } from './helpers';
 
-// M3 Manage Tenants and Tenant Manager (FR-004, FR-005, FR-006, FR-023). Flowchart page 4, design Tenants-B.
-// The three widths share one seeded database, so each test adds its own tenants in Room 203 and
-// marks them inactive at the end. The manager test gives the role back to Maria.
+// M3 Manage Tenants and Tenant Manager (FR-004, FR-005, FR-006, FR-023), M27 Add Tenant from registered accounts
+// (FR-037). Flowchart page 4, design Tenants-B. Each test registers its own tenants (M25, with the emailed code),
+// adds them to Room 203 and marks them inactive at the end. The manager test gives the role back to Maria.
 
 const tag = (info: TestInfo) => `${info.project.name}${Date.now() % 100000}`;
 
@@ -26,12 +26,33 @@ async function selectStarting(select: Locator, prefix: string) {
   await select.selectOption({ label: label! });
 }
 
+// A new tenant registers in a second window (M25: the emailed code). Names, numbers and emails are new on every run:
+// no two active tenants may share them (M27).
+let serial = 0;
+async function registerTenant(browser: Browser, info: TestInfo, name: string, username: string, password: string) {
+  serial += 1;
+  const contact = `0956 ${String(Date.now() % 1000).padStart(3, '0')} ${String(serial).padStart(2, '0')}${String(Math.floor(Math.random() * 100)).padStart(2, '0')}`;
+  const tenant = await asTenant(browser, info);
+  await tenant.page.goto('/register');
+  await tenant.page.getByLabel('Full Name').fill(name);
+  await tenant.page.getByLabel('Username', { exact: true }).fill(username);
+  await tenant.page.getByLabel('Contact #').fill(contact);
+  await tenant.page.getByLabel('Email').fill(`${username}@example.test`);
+  await tenant.page.getByLabel('Password', { exact: true }).fill(password);
+  await tenant.page.getByLabel('Confirm Password', { exact: true }).fill(password);
+  await tenant.page.getByRole('button', { name: 'Register' }).click();
+  await verifyEmailCode(tenant.page, `${username}@example.test`);
+  await tenant.ctx.close();
+  return contact;
+}
+
+// The owner picks the registered tenant in Add Tenant and gives them a room.
 async function addTenant(page: Page, name: string, room = '203') {
+  await page.reload(); // the tenant registered in another window
   await page.getByRole('button', { name: '+ Add Tenant' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('heading', { name: 'Add Tenant' })).toBeVisible();
-  await dialog.getByLabel('Full Name').fill(name);
-  await dialog.getByLabel('Contact #').fill('0956 678 9012');
+  await selectStarting(dialog.getByLabel('Registered Tenant'), `${name} (`);
   await selectStarting(dialog.getByLabel('Room'), `${room} (`);
   await dialog.getByLabel('Date Started').fill('2026-10-19');
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
@@ -48,18 +69,6 @@ async function markInactive(page: Page, name: string) {
   await expect(page.getByRole('dialog')).toContainText('Mark this tenant inactive?');
   await page.getByRole('dialog').getByRole('button', { name: 'Mark Inactive' }).click();
   await expect(page.getByRole('dialog').filter({ hasText: 'Tenant Marked Inactive' })).toBeVisible();
-  await page.getByRole('button', { name: 'OK' }).click();
-}
-
-async function createLogin(page: Page, name: string, username: string, password: string) {
-  await card(page, name).getByRole('button', { name: 'View' }).click();
-  await expect(page.getByRole('dialog')).toContainText('No login yet');
-  await page.getByRole('dialog').getByRole('button', { name: 'Create Login' }).click();
-  const dialog = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Create Login' }) });
-  await dialog.getByLabel('Username', { exact: true }).fill(username);
-  await dialog.getByLabel('Password', { exact: true }).fill(password);
-  await dialog.getByRole('button', { name: 'Create Login' }).click();
-  await expect(page.getByRole('dialog').filter({ hasText: 'Login Created' })).toBeVisible();
   await page.getByRole('button', { name: 'OK' }).click();
 }
 
@@ -128,9 +137,10 @@ test('search finds a tenant, or says "No Tenant Found"', async ({ page }) => {
   await expect(card(page, 'Ramon Reyes')).toBeVisible();
 });
 
-test('add a tenant to a room, edit and move rooms, create a login, then mark inactive', async ({ page, browser }, info) => {
+test('add a registered tenant to a room, edit and move rooms, then mark inactive', async ({ page, browser }, info) => {
   const name = `Paolo ${tag(info)}`;
   const username = `paolo.${tag(info)}`;
+  await registerTenant(browser, info, name, username, 'paolo-pass-2026');
   await openTenants(page);
   await page.getByRole('button', { name: '+ Add Tenant' }).click();
   // Wait for the list: read too early, it is empty and "201 is not offered" would pass without checking anything.
@@ -162,11 +172,15 @@ test('add a tenant to a room, edit and move rooms, create a login, then mark ina
   await expect(page.getByRole('dialog').getByRole('listitem').nth(1)).toContainText('Room 203, Building 2');
   await page.getByRole('button', { name: 'Close' }).click();
 
-  await createLogin(page, name, username, 'paolo-pass-2026');
+  // M27: the owner has no login tools; the tenant's own account now has a room.
+  await card(page, name).getByRole('button', { name: 'View' }).click();
+  await expect(page.getByRole('dialog')).toContainText(username);
+  await expect(page.getByRole('dialog').getByRole('button', { name: /Create Login|Reset Password/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Close' }).click();
   const tenant = await asTenant(browser, info);
   await login(tenant.page, username, 'paolo-pass-2026');
   await expect(tenant.page.getByRole('heading', { name: 'Hi, Paolo' })).toBeVisible();
-  // The login is linked to the record the owner made: the tenant sees its own two stays.
+  // The registered account and the room are one record: the tenant sees its own two stays.
   const stays = await restAsPageUser(tenant.page, 'GET', 'room_assignments?select=date_ended');
   expect(((await stays.json()) as unknown[]).length).toBe(2);
   await tenant.ctx.close();
@@ -183,22 +197,36 @@ test('add a tenant to a room, edit and move rooms, create a login, then mark ina
   await expect(card(page, name).getByRole('button', { name: 'Edit' })).toHaveCount(0);
 });
 
-test('"Invalid Input" when the Add Tenant form is not filled, and OK goes back', async ({ page }, info) => {
+test('"Invalid Input" when the Add Tenant date is empty, and OK goes back; only registered tenants with no room are listed', async ({ page, browser }, info) => {
+  const name = `Nora ${tag(info)}`;
+  await registerTenant(browser, info, name, `nora.${tag(info)}`, 'nora-pass-2026');
   await openTenants(page);
   await page.getByRole('button', { name: '+ Add Tenant' }).click();
-  await page.getByRole('dialog').getByLabel('Full Name').fill('Nobody Yet');
-  await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('Registered Tenant').locator('option').first()).toBeAttached();
+  const people = await dialog.getByLabel('Registered Tenant').locator('option').allTextContents();
+  expect(people.some((o) => o.startsWith(`${name} (`))).toBe(true);
+  expect(people.some((o) => o.startsWith('Maria Reyes'))).toBe(false); // has a room
+  expect(people.some((o) => o.startsWith('Fe '))).toBe(false); // a record with no login
+  await selectStarting(dialog.getByLabel('Registered Tenant'), `${name} (`);
+  await dialog.getByLabel('Date Started').fill('');
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   const invalid = page.getByRole('dialog').filter({ hasText: 'Invalid Input' });
-  await expect(invalid).toContainText('fill in the full name and contact number');
+  await expect(invalid).toContainText('Please choose a room and the date started.');
   await screen(page, info, 'M3', 'invalid-input');
   await invalid.getByRole('button', { name: 'OK' }).click();
-  await expect(page.getByRole('dialog').getByLabel('Full Name')).toHaveValue('Nobody Yet');
+  await expect(dialog.getByLabel('Registered Tenant')).toHaveValue(/\d+/);
 });
 
-test('the database refuses a 9th tenant in a full room', async ({ page }) => {
+test('the database refuses a 9th tenant in a full room', async ({ page, browser }, info) => {
+  const name = `Ninth ${tag(info)}`;
+  await registerTenant(browser, info, name, `ninth.${tag(info)}`, 'ninth-pass-2026');
   await openTenants(page);
-  const res = await restAsPageUser(page, 'POST', 'rpc/add_tenant', {
-    p_full_name: 'Ninth Tenant', p_contact_number: '0917 999 9999', p_room_id: await roomId(page, '201'), p_date_started: '2026-10-19',
+  const rows = (await (await restAsPageUser(page, 'GET', `tenants?select=tenant_id&full_name=eq.${encodeURIComponent(name)}`)).json()) as { tenant_id: number }[];
+  expect(rows).toHaveLength(1);
+  const ninth = rows[0];
+  const res = await restAsPageUser(page, 'POST', 'rpc/assign_registered_tenant', {
+    p_tenant_id: ninth.tenant_id, p_room_id: await roomId(page, '201'), p_date_started: '2026-10-19',
   });
   expect(res.status()).toBe(400);
   expect((await res.json()).message).toBe('Room 201 is full');
@@ -212,10 +240,10 @@ async function roomId(page: Page, roomNumber: string) {
 test('manager swap, and an inactive manager loses access', async ({ page, browser }, info) => {
   const name = `Lara ${tag(info)}`;
   const username = `lara.${tag(info)}`;
+  await registerTenant(browser, info, name, username, 'lara-pass-2026');
   await openTenants(page);
   await addTenant(page, name);
   await showRoom(page, '203');
-  await createLogin(page, name, username, 'lara-pass-2026');
 
   const assign = async (who: string) => {
     await page.getByRole('button', { name: 'Assign Manager' }).filter({ visible: true }).click();
@@ -263,6 +291,23 @@ test('a tenant reads only their own tenant record', async ({ page }) => {
   expect(await res.json()).toEqual([{ full_name: 'Rina Flores' }]);
   const history = await restAsPageUser(page, 'GET', 'room_assignments?select=tenant_id');
   expect(((await history.json()) as unknown[]).length).toBe(1);
-  const add = await restAsPageUser(page, 'POST', 'rpc/add_tenant', { p_full_name: 'X', p_contact_number: '0917 000 0000', p_room_id: 1, p_date_started: '2026-10-19' });
+  const add = await restAsPageUser(page, 'POST', 'rpc/assign_registered_tenant', { p_tenant_id: 1, p_room_id: 1, p_date_started: '2026-10-19' });
   expect(add.ok()).toBe(false);
+  const insert = await restAsPageUser(page, 'POST', 'tenants', { full_name: 'X', contact_number: '0917 000 0000' });
+  expect(insert.ok()).toBe(false);
+});
+
+test('M27: Edit Tenant refuses a full name or a contact number another active tenant has', async ({ page }) => {
+  await openTenants(page);
+  await showRoom(page, '101');
+  await card(page, 'Luis Cruz').getByRole('button', { name: 'Edit' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Full Name').fill('maria  REYES');
+  await dialog.getByRole('button', { name: 'Save Changes' }).click();
+  await expect(page.getByRole('dialog').filter({ hasText: 'Invalid Input' })).toContainText('Full name has already been used');
+  await page.getByRole('button', { name: 'OK' }).click();
+  await dialog.getByLabel('Full Name').fill('Luis Cruz');
+  await dialog.getByLabel('Contact #').fill('0917-123-4567'); // Maria's number, other spacing
+  await dialog.getByRole('button', { name: 'Save Changes' }).click();
+  await expect(page.getByRole('dialog').filter({ hasText: 'Invalid Input' })).toContainText('Contact number has already been used');
 });

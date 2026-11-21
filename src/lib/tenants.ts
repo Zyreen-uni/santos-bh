@@ -129,3 +129,23 @@ export function checkTenant(form: TenantForm, rooms: Room[], editing?: Tenant): 
   if (editing?.room && !form.roomId) return 'Choose a room. To remove a tenant from a room, use Mark Inactive.';
   return null;
 }
+
+// M27 (FR-037): Add Tenant gives a room to a tenant who registered (a login, active, no room yet).
+export const waitingForRoom = (tenants: Tenant[]) =>
+  tenants.filter((t) => t.status === 'active' && t.user_id && !t.room).sort((a, b) => a.full_name.localeCompare(b.full_name));
+
+export interface AddTenantForm {
+  tenantId: string;
+  roomId: string;
+  dateStarted: string;
+}
+
+export function checkAddTenant(form: AddTenantForm, rooms: Room[]): string | null {
+  if (!form.tenantId) return 'Choose the registered tenant to add.';
+  if (!form.roomId || !form.dateStarted) return 'Please choose a room and the date started.';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(form.dateStarted)) return 'Enter the date started.';
+  const room = rooms.find((r) => String(r.room_id) === form.roomId);
+  if (!room || room.status === 'inactive') return 'That room is not available.';
+  if (room.occupants.length >= room.capacity) return `Room ${room.room_number} is full. Choose another room.`;
+  return null;
+}

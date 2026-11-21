@@ -278,15 +278,23 @@ export function backendCases(db, { as, denied, eq, ids, MONTH, saveBills, ROOMS,
       },
     },
     {
-      id: 'BE-IT-139', req: 'FR-004', module: 'M3', title: 'add_tenant: the owner adds a tenant with a room; a tenant or a full room is refused',
-      input: 'add_tenant("Zed", room 201) as the owner; as Ben; then into a room of capacity 1 that is taken.', expected: 'Owner: a tenant id and a current room 201. Ben: refused. Full room: refused.',
+      id: 'BE-IT-139', req: 'FR-037', module: 'M27', title: 'assign_registered_tenant: the owner gives a waiting tenant a room; a tenant who has a room, an inactive tenant or a full room is refused',
+      input: 'Carl leaves his room; the owner assigns Carl to 201; again; Dina marked inactive is assigned; a room of capacity 1 that is taken.',
+      expected: 'Carl: a current room 201. Again: "This tenant already has a room". Dina: "Only an active tenant can be given a room". Full room: refused.',
       fn: async () => {
-        const t = (await one(ids.owner, `select public.add_tenant('Zed', '0917 000 0000', $1, '2026-10-20') as id`, [ids.r201])).id;
-        eq(await count(`select count(*) from public.room_assignments where tenant_id = $1 and room_id = $2 and date_ended is null`, [t, ids.r201]), 1, 'room');
-        await denied(ids.ben, `select public.add_tenant('Zed', '0917', $1, '2026-10-20')`, [ids.r201]);
-        await db.query(`update public.rooms set capacity = 1 where room_id = $1`, [ids.r203]);
-        await as(ids.owner, `select public.add_tenant('One', '0917', $1, '2026-10-20')`, [ids.r203]);
-        await denied(ids.owner, `select public.add_tenant('Two', '0917', $1, '2026-10-20')`, [ids.r203]);
+        await db.query(`update public.room_assignments set date_ended = date_started where tenant_id = $1 and date_ended is null`, [ids.t_carl]);
+        await as(ids.owner, `select public.assign_registered_tenant($1, $2, '2026-10-20')`, [ids.t_carl, ids.r202]);
+        eq(await count(`select count(*) from public.room_assignments where tenant_id = $1 and room_id = $2 and date_ended is null`, [ids.t_carl, ids.r202]), 1, 'room');
+        const again = await denied(ids.owner, `select public.assign_registered_tenant($1, $2, '2026-10-20')`, [ids.t_carl, ids.r203]);
+        eq(/already has a room/.test(again.message), true, `again: ${again.message}`);
+        await db.query(`update public.room_assignments set date_ended = date_started where tenant_id = $1 and date_ended is null`, [ids.t_dina]);
+        await db.query(`update public.tenants set status = 'inactive' where tenant_id = $1`, [ids.t_dina]);
+        const gone = await denied(ids.owner, `select public.assign_registered_tenant($1, $2, '2026-10-20')`, [ids.t_dina, ids.r203]);
+        eq(/Only an active tenant/.test(gone.message), true, `inactive: ${gone.message}`);
+        // Room 101 keeps Ben; with capacity 1 it is full once Anna leaves it.
+        await db.query(`update public.room_assignments set date_ended = date_started where tenant_id = $1 and date_ended is null`, [ids.t_anna]);
+        await db.query(`update public.rooms set capacity = 1 where room_id = $1`, [ids.r101]);
+        await denied(ids.owner, `select public.assign_registered_tenant($1, $2, '2026-10-20')`, [ids.t_anna, ids.r101]);
       },
     },
     {
@@ -719,6 +727,51 @@ export function backendCases(db, { as, denied, eq, ids, MONTH, saveBills, ROOMS,
         eq(await taken('nina', 'BEN@gmail.com'), 'email', 'tenant email');
         eq(await taken('nina', 'Brian@Gmail.com'), 'email', 'owner email');
         eq(await taken('nina', 'new@gmail.com'), 'null', 'free');
+      },
+    },
+    // ---------------------------------------------------------------- 10. M27 registered tenants, unique details
+    {
+      id: 'BE-IT-685', req: 'FR-037', module: 'M27', title: 'no two active tenants share a full name (any case or spacing), an email or a real contact number; an inactive tenant frees them',
+      input: 'Ben is "Ben Dela Cruz", ben@gmail.com, 0917 123 4567. Give Carl "ben  DELA cruz"; BEN@gmail.com; 0917-123-4567. Mark Ben inactive and try again. Short numbers like 0917 are not compared.',
+      expected: 'The three are refused by tenants_full_name_unique, tenants_email_unique and tenants_contact_unique while Ben is active; all three are saved once Ben is inactive; two tenants with 0917 are fine.',
+      fn: async () => {
+        await db.query(`update public.tenants set full_name = 'Ben Dela Cruz', email = 'ben@gmail.com', contact_number = '0917 123 4567' where tenant_id = $1`, [ids.t_ben]);
+        for (const [sql, index] of [
+          [`update public.tenants set full_name = 'ben  DELA cruz' where tenant_id = $1`, 'tenants_full_name_unique'],
+          [`update public.tenants set email = 'BEN@gmail.com' where tenant_id = $1`, 'tenants_email_unique'],
+          [`update public.tenants set contact_number = '0917-123-4567' where tenant_id = $1`, 'tenants_contact_unique'],
+        ]) {
+          const e = await denied('server', sql, [ids.t_carl]);
+          if (!e.message.includes(index)) throw new Error(`${index}: ${e.message}`);
+        }
+        eq((await as('server', `update public.tenants set contact_number = '0917' where tenant_id in ($1, $2)`, [ids.t_carl, ids.t_dina])).rowCount, 2, 'short numbers');
+        await db.query(`update public.tenants set status = 'inactive' where tenant_id = $1`, [ids.t_ben]);
+        eq((await as('server', `update public.tenants set full_name = 'Ben Dela Cruz', email = 'ben@gmail.com', contact_number = '0917 123 4567' where tenant_id = $1`, [ids.t_carl])).rowCount, 1, 'freed');
+      },
+    },
+    {
+      id: 'BE-IT-686', req: 'FR-037', module: 'M27', title: 'the owner cannot type a new tenant record or call the old add_tenant; tenant records come from sign-up',
+      input: 'As the owner: insert into tenants; call add_tenant. As the server: the sign-up trigger makes a record for a new login.',
+      expected: 'The insert is refused by row level security; add_tenant no longer exists; the new login gets its tenant record.',
+      fn: async () => {
+        await denied(ids.owner, `insert into public.tenants (full_name, contact_number) values ('Typed In', '0917 000 9999')`);
+        const gone = await denied(ids.owner, `select public.add_tenant('Typed In', '0917 000 9999', $1, '2026-10-19')`, [ids.r203]);
+        eq(/does not exist/.test(gone.message), true, `add_tenant: ${gone.message}`);
+        const u = (await db.query(`insert into auth.users (id, email, raw_user_meta_data) values (gen_random_uuid(), 'newbie@santosbh.local', '{"full_name":"New Bie","contact_number":"0917 000 8888"}') returning id`)).rows[0].id;
+        eq(await count(`select count(*) from public.tenants where user_id = $1 and full_name = 'New Bie'`, [u]), 1, 'sign-up record');
+      },
+    },
+    {
+      id: 'BE-IT-687', req: 'FR-037', module: 'M27', title: 'register_taken also tells a full name or a contact number another active tenant has',
+      input: 'Ben is "Ben Dela Cruz" with 0917 123 4567; register_taken(nina, nina@gmail.com, "BEN dela  Cruz", 0918 000 0000); then (nina, nina@gmail.com, Nina Cruz, 0917-123-4567); then with Ben inactive.',
+      expected: 'full_name; contact; null once Ben is inactive.',
+      fn: async () => {
+        await db.query(`update public.tenants set full_name = 'Ben Dela Cruz', contact_number = '0917 123 4567' where tenant_id = $1`, [ids.t_ben]);
+        const taken = async (n, c) => (await as('server', `select public.register_taken('nina', 'nina@gmail.com', $1, $2) as t`, [n, c])).rows[0].t;
+        eq(await taken('BEN dela  Cruz', '0918 000 0000'), 'full_name', 'name');
+        eq(await taken('Nina Cruz', '0917-123-4567'), 'contact', 'contact');
+        await db.query(`update public.tenants set status = 'inactive' where tenant_id = $1`, [ids.t_ben]);
+        eq(await taken('Ben Dela Cruz', '0917 123 4567'), 'null', 'inactive frees them');
       },
     },
     // ---------------------------------------------------------------- 9. M26 forgot password with an email code

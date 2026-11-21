@@ -13,6 +13,11 @@ import { HttpError, type ApiRequest, type ApiResponse } from '../../lib/http.js'
 
 export const USERNAME_TAKEN = 'Username has already been taken';
 export const EMAIL_USED = 'Email has already been used';
+// M27: no two active tenants share a full name, an email or a contact number.
+export const TAKEN_TEXT: Record<string, string> = {
+  username: USERNAME_TAKEN, email: EMAIL_USED,
+  full_name: 'Full name has already been used', contact: 'Contact number has already been used',
+};
 
 type Body = Partial<RegisterInput> & { step?: string; code?: string };
 
@@ -34,10 +39,15 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const username = form.username.trim().toLowerCase();
     const email = form.email.trim().toLowerCase();
 
-    const { data: taken, error: takenError } = await admin().rpc('register_taken', { p_username: username, p_email: email });
-    if (takenError) throw new HttpError(500, takenError.message);
-    if (taken === 'username') return res.status(409).json({ error: USERNAME_TAKEN });
-    if (taken === 'email') return res.status(409).json({ error: EMAIL_USED });
+    const whatIsTaken = async () => {
+      const { data, error } = await admin().rpc('register_taken', {
+        p_username: username, p_email: email, p_full_name: form.fullName.trim(), p_contact: form.contactNumber.trim(),
+      });
+      if (error) throw new HttpError(500, error.message);
+      return typeof data === 'string' ? TAKEN_TEXT[data] : undefined;
+    };
+    const taken = await whatIsTaken();
+    if (taken) return res.status(409).json({ error: taken });
 
     if (body.step === 'send') {
       const code = newCode();
@@ -64,9 +74,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         user_metadata: { full_name: form.fullName.trim(), contact_number: form.contactNumber.trim(), email },
       });
       if (createError) {
-        // A taken username or email between the two steps.
+        // Taken between the two steps: Auth says 422 for the username; the sign-up trigger's unique indexes only
+        // give "Database error saving new user", so ask again what is taken.
         if (createError.status === 422) return res.status(409).json({ error: USERNAME_TAKEN });
-        if (/tenants_email_unique/.test(createError.message)) return res.status(409).json({ error: EMAIL_USED });
+        const nowTaken = await whatIsTaken();
+        if (nowTaken) return res.status(409).json({ error: nowTaken });
         throw new HttpError(500, createError.message);
       }
       return res.status(201).json({ username });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cn, EMAIL_USED, peso, plainError } from '@/lib/utils';
+import { cn, CONTACT_USED, EMAIL_USED, FULL_NAME_USED, peso, plainError } from '@/lib/utils';
 import { USERNAME, loginEmail } from '../../lib/accounts';
 
 describe('peso', () => {
@@ -46,6 +46,11 @@ describe('plainError (M24)', () => {
   it('says "Email has already been used" when the database refuses a used email', () => {
     expect(plainError({ message: 'duplicate key value violates unique constraint "tenants_email_unique"' }).message).toBe(EMAIL_USED);
     expect(EMAIL_USED).toBe('Email has already been used');
+  });
+  it('M27: says "Full name has already been used" and "Contact number has already been used" for the other unique rules', () => {
+    expect(plainError({ message: 'duplicate key value violates unique constraint "tenants_full_name_unique"' }).message).toBe(FULL_NAME_USED);
+    expect(plainError({ message: 'duplicate key value violates unique constraint "tenants_contact_unique"' }).message).toBe(CONTACT_USED);
+    expect([FULL_NAME_USED, CONTACT_USED]).toEqual(['Full name has already been used', 'Contact number has already been used']);
   });
   it('keeps any other message as it is', () => {
     expect(plainError(new Error('Room is full')).message).toBe('Room is full');

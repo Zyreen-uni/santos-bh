@@ -18,8 +18,8 @@ const rows = new Map(
 const testFiles = (row: string) => [...row.matchAll(/\b((?:e2e|tests)\/[\w./-]+\.(?:tsx|ts|mjs))\b/g)].map((m) => m[1]);
 
 describe('requirements matrix', () => {
-  it('reads every requirement: FR-001 to FR-036 and NFR-001 to NFR-006', () => {
-    expect(ids.filter((id) => id.startsWith('FR-'))).toHaveLength(36);
+  it('reads every requirement: FR-001 to FR-037 and NFR-001 to NFR-006', () => {
+    expect(ids.filter((id) => id.startsWith('FR-'))).toHaveLength(37);
     expect(ids.filter((id) => id.startsWith('NFR-'))).toHaveLength(6);
     expect(new Set(ids).size).toBe(ids.length);
   });

@@ -66,7 +66,8 @@ These win over anything older in the paper or the reference files.
 - Saving the utility bills again recomputes the shares of that month's `in_split` bills, using the snapshot count,
   never current occupancy. A bill with any verified payment or a pending payment never changes. If a recompute skips
   a bill for that reason, Utility Billing says so ("Room 101: 1 bill already paid, not changed").
-- The owner resets a tenant's password from the tenant's profile. Logins use `<username>@santosbh.local`, so a reset
+- (Replaced on 2026-11-21 by M26 and M27: tenants reset a forgotten password with an email code; the owner no longer
+  resets passwords.) The owner resets a tenant's password from the tenant's profile. Logins use `<username>@santosbh.local`, so a reset
   email cannot arrive. The owner gives the new password to the tenant in person.
 - A tenant changes their own password in My Profile, after typing the current password.
 - To confirm with Mr. Santos (build the default above, note it in docs/NOTES.md): full rent for a tenant who joins

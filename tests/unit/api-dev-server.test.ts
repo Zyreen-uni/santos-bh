@@ -32,7 +32,7 @@ describe('api dev server', { timeout: 30_000 }, () => {
   });
 
   it('BE-UT-050 the dev server passes the JSON body and method to the function', async () => {
-    const res = await fetch(`${base}/api/admin/accounts`, { method: 'GET' });
+    const res = await fetch(`${base}/api/account/register`, { method: 'GET' });
     expect(res.status).toBe(405);
     expect(await res.json()).toEqual({ error: 'Use POST' });
   });

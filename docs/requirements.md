@@ -7,7 +7,7 @@ Source: docs/reference/paper/SantosBoardingHouse-revised-preview.pdf. Every modu
 - FR-002 (HIGH): The system shall allow the admin to add, edit, deactivate, and view rooms.
 - FR-003 (HIGH): The system shall display room availability, occupancy, rent per tenant, and capacity.
 - FR-004 (HIGH): The system shall record tenant information including full name, username, email, contact number, room assignment, and date started.
-- FR-005 (HIGH): The system shall allow tenants to register an account, and allow the admin to add, edit, view, and deactivate tenant records.
+- FR-005 (HIGH): The system shall allow tenants to register an account, and allow the admin to add registered tenants to rooms and to edit, view, and deactivate tenant records.
 - FR-006 (HIGH): The system shall allow the admin to assign tenants to rooms and view their rental history.
 - FR-007 (HIGH): The system shall record monthly bills and payments including tenant name, room number, rent share, electric share, water share, total amount, payment date, payment method, and payment status.
 - FR-008 (HIGH): The system shall allow tenants to view their monthly bill breakdown (rent, electric share, water share, and total), payment history, balance, due date, payment status, and receipts.
@@ -30,7 +30,7 @@ Source: docs/reference/paper/SantosBoardingHouse-revised-preview.pdf. Every modu
 - FR-025 (HIGH): The system shall record every change to rooms, tenants, room assignments, settings, utility bills, monthly bills, payments, receipts, concerns, and announcements in a history log with the user, date, action, and old and new values. The admin shall view all history logs, and each tenant shall view the logs about their own records.
 - FR-026 (HIGH): The system shall allow the admin to download the GCash proof images tenants upload, one payment at a time or all proofs of a month as one ZIP file with a list of the payments.
 - FR-027 (HIGH): The system shall create each active tenant's monthly bill for the month by the 1st, with the rent, even before the utility bills are entered, and shall keep a month's bill split fixed to the tenants billed at the start of the month.
-- FR-028 (HIGH): The system shall allow the admin to reset a tenant's password, and allow every user to change their own password after entering the current one.
+- FR-028 (HIGH): The system shall allow every user to change their own password after entering the current one, and a user who forgot it to reset it with an email code (FR-036).
 - FR-029 (HIGH): The system shall allow the admin to record a cash or GCash payment the admin received directly, save it as paid with the next receipt number at once, and refuse an amount above the bill's balance.
 - FR-030 (HIGH): The system shall keep each concern as a conversation between the tenant and the admin (the tenant's report, the admin's replies and the tenant's answers), and use the admin's latest reply as the concern's response.
 - FR-031 (MEDIUM): The system shall allow a tenant to change their own username, which becomes their new login, and refuse a username that is taken or badly formed.
@@ -39,6 +39,7 @@ Source: docs/reference/paper/SantosBoardingHouse-revised-preview.pdf. Every modu
 - FR-034 (HIGH): The system shall allow users to log in with their username or their email and password, keep one account per email, and refuse a username that is taken with the message "Username has already been taken".
 - FR-035 (HIGH): The system shall require every Register field, refuse a username with capital letters, email a 6-digit code to the new tenant, and create the account only after the right code is typed (the code works for 10 minutes and 5 tries; a new code can be asked for every 60 seconds).
 - FR-036 (HIGH): The system shall allow a user who forgot their password to get a 6-digit code at the email of their account (asked for by username or email) and set a new password with it.
+- FR-037 (HIGH): The system shall let the admin add only tenants who already registered an account, by giving them a room, and shall refuse a full name, email or contact number that another active tenant has.
 
 ## Non-functional requirements
 - NFR-001 Usability: The system shall use a simple, intuitive interface that admins and tenants can operate without training.

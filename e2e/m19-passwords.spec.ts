@@ -1,8 +1,9 @@
 import type { Browser, Page, TestInfo } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { expectNoHorizontalScroll, login, passwordFor, restAsPageUser, screen } from './helpers';
+import { clearEmails, emailCode, expectNoHorizontalScroll, login, passwordFor, restAsPageUser, screen } from './helpers';
 
-// M19 Password reset and change (FR-028, NFR-003). Flowchart pages 4 and 11, design Tenants-B, Prof-C.
+// M19 Password change (FR-028, NFR-003). Flowchart pages 4 and 11, design Tenants-B, Prof-C. Since M27 the owner has
+// no Reset Password: a tenant who forgot uses Forgot Password (M26) once the owner has put an email on the record.
 // Each width starts from its own seed, and m19 runs after the other specs, so the changed passwords touch no other test.
 
 async function tryLogin(page: Page, username: string, password: string) {
@@ -17,44 +18,47 @@ async function freshPage(browser: Browser, info: TestInfo) {
   return { ctx, page: await ctx.newPage() };
 }
 
-test('the owner resets Ben\'s password: Ben logs in with the new one, not the old one', async ({ page, browser }, info) => {
+test('the owner has no Reset Password; the owner adds Ben\'s email and Ben resets with Forgot Password', async ({ page, browser }, info) => {
   const newPassword = `ben-new-${info.project.name}-2026`;
+  const email = `ben.salazar.${info.project.name}@example.test`;
   await login(page, 'owner');
   await page.goto('/admin/tenants');
   await page.getByRole('button', { name: /^202 \(\d+\)$/ }).click();
-  await page.getByRole('article', { name: 'Ben Salazar', exact: true }).getByRole('button', { name: 'View' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Reset Password' }).click();
-  const form = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Reset Password' }) });
-  await expect(form).toContainText('For Ben Salazar. Tell the tenant the new password in person.');
-  await form.getByLabel('New Password', { exact: true }).fill(newPassword);
-  await form.getByLabel('Confirm New Password', { exact: true }).fill('something-else');
-  await form.getByRole('button', { name: 'Reset Password' }).click();
-  const invalid = page.getByRole('dialog').filter({ hasText: 'Invalid Input' });
-  await expect(invalid).toContainText('The new passwords do not match.');
-  await invalid.getByRole('button', { name: 'OK' }).click();
-  await form.getByLabel('Confirm New Password', { exact: true }).fill(newPassword);
+  const ben = page.getByRole('article', { name: 'Ben Salazar', exact: true });
+  await ben.getByRole('button', { name: 'View' }).click();
+  await expect(page.getByRole('dialog')).toContainText('ben.salazar');
+  await expect(page.getByRole('dialog').getByRole('button', { name: /Reset Password|Create Login/ })).toHaveCount(0);
   await expectNoHorizontalScroll(page);
-  await screen(page, info, 'M19', 'reset-password');
-  await form.getByRole('button', { name: 'Reset Password' }).click();
-  const done = page.getByRole('dialog').filter({ hasText: 'Password Changed' });
-  await expect(done).toContainText('Give Ben Salazar the new password in person. The old password no longer works.');
-  await screen(page, info, 'M19', 'password-changed');
-  await done.getByRole('button', { name: 'OK' }).click();
+  await screen(page, info, 'M19', 'profile-no-reset');
+  await page.getByRole('button', { name: 'Close' }).click();
+  await ben.getByRole('button', { name: 'Edit' }).click();
+  await page.getByRole('dialog').getByLabel('Email').fill(email);
+  await page.getByRole('dialog').getByRole('button', { name: 'Save Changes' }).click();
+  await page.getByRole('dialog').filter({ hasText: 'Tenant Updated Successfully' }).getByRole('button', { name: 'OK' }).click();
 
-  // One history row, without the password.
-  const logs = (await (await restAsPageUser(page, 'GET', 'activity_logs?select=actor_name,action,new_data,tenant_id&table_name=eq.auth_password')).json()) as Record<string, unknown>[];
-  expect(logs).toHaveLength(1);
-  expect(logs[0]).toMatchObject({ actor_name: 'owner', action: 'update' });
+  const tenant = await freshPage(browser, info);
+  await clearEmails(email);
+  await tenant.page.goto('/forgot-password');
+  await tenant.page.getByLabel('Username or Email', { exact: true }).fill('ben.salazar');
+  await tenant.page.getByRole('button', { name: 'Send Code' }).click();
+  await tenant.page.getByLabel('Code', { exact: true }).fill(await emailCode(email));
+  await tenant.page.getByLabel('New Password', { exact: true }).fill(newPassword);
+  await tenant.page.getByLabel('Confirm New Password', { exact: true }).fill(newPassword);
+  await tenant.page.getByRole('button', { name: 'Reset Password' }).click();
+  await expect(tenant.page.getByRole('dialog')).toContainText('Password Changed');
+  await screen(tenant.page, info, 'M19', 'password-changed');
+  await tenant.page.getByRole('button', { name: 'OK' }).click();
+  await tryLogin(tenant.page, 'ben.salazar', passwordFor('ben.salazar'));
+  await expect(tenant.page.getByRole('dialog')).toContainText('Invalid Username or Password');
+  await tenant.page.getByRole('button', { name: 'OK' }).click();
+  await tryLogin(tenant.page, 'ben.salazar', newPassword);
+  await expect(tenant.page.getByRole('heading', { name: 'Hi, Ben' })).toBeVisible();
+  await tenant.ctx.close();
+
+  // One history row by Ben, without the password.
+  const logs = (await (await restAsPageUser(page, 'GET', 'activity_logs?select=actor_name,new_data&table_name=eq.auth_password')).json()) as Record<string, unknown>[];
+  expect(logs).toContainEqual({ actor_name: 'ben.salazar', new_data: { password: 'reset by email code' } });
   expect(JSON.stringify(logs)).not.toContain(newPassword);
-
-  const ben = await freshPage(browser, info);
-  await tryLogin(ben.page, 'ben.salazar', passwordFor('ben.salazar'));
-  await expect(ben.page.getByRole('dialog')).toContainText('Invalid Username or Password');
-  await ben.page.getByRole('button', { name: 'OK' }).click();
-  await tryLogin(ben.page, 'ben.salazar', newPassword);
-  await expect(ben.page).toHaveURL(/\/tenant$/);
-  await expect(ben.page.getByRole('heading', { name: 'Hi, Ben' })).toBeVisible();
-  await ben.ctx.close();
 });
 
 test('a tenant changes their own password: a wrong current password is refused', async ({ page, browser }, info) => {
@@ -115,12 +119,17 @@ test('the owner changes their own password in Settings, then changes it back', a
   await screen(page, info, 'M19', 'settings-change-password');
 });
 
-test('a tenant cannot reset anyone\'s password through the API', async ({ page }) => {
-  await login(page, 'gil.morales');
-  const token = await page.evaluate(() => {
-    const key = Object.keys(localStorage).find((k) => k.endsWith('-auth-token'));
-    return key ? (JSON.parse(localStorage.getItem(key)!).access_token as string) : '';
-  });
-  const res = await page.request.post('/api/admin/password', { headers: { Authorization: `Bearer ${token}` }, data: { tenantId: 1, password: 'tenant-try-2026' } });
-  expect(res.status()).toBe(403);
+test('nobody can reset or create a login through the old owner API: both are gone (M27)', async ({ page }) => {
+  for (const who of ['owner', 'gil.morales']) {
+    await login(page, who);
+    const token = await page.evaluate(() => {
+      const key = Object.keys(localStorage).find((k) => k.endsWith('-auth-token'));
+      return key ? (JSON.parse(localStorage.getItem(key)!).access_token as string) : '';
+    });
+    const headers = { Authorization: `Bearer ${token}` };
+    expect((await page.request.post('/api/admin/password', { headers, data: { tenantId: 1, password: 'try-2026-pass' } })).status()).toBe(404);
+    expect((await page.request.post('/api/admin/accounts', { headers, data: { tenantId: 1, username: 'try.it', password: 'try-2026-pass' } })).status()).toBe(404);
+    await page.context().clearCookies();
+    await page.evaluate(() => localStorage.clear());
+  }
 });

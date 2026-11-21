@@ -29,4 +29,4 @@ Tick a module only after its tests pass, the reviewer wrote reports/reviews/<id>
 - [x] M24 Login with username or email
 - [x] M25 Register with an email code
 - [x] M26 Forgot Password with an email code
-- [ ] M27 Add Tenant from registered accounts
+- [x] M27 Add Tenant from registered accounts
