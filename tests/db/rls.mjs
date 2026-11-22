@@ -76,8 +76,8 @@ export const TABLES = [
     setup: async ({ db, ids, ctx, op }) => {
       ctx.t = op === 'delete' ? (await db.query(`insert into public.tenants (full_name, contact_number) values ('Zed', '0917') returning tenant_id`)).rows[0].tenant_id : ids.t_ben;
     },
-    expected: { select: [A, R, A, R, R], insert: all(R), update: [A, R, A, R, R], delete: all(R) },
-    why: 'A tenant reads and edits only their own record; records come only from sign-up (M27), so nobody inserts one; tenants are marked inactive, never deleted.',
+    expected: { select: [A, R, A, R, R], insert: [A, R, R, R, R], update: [A, R, A, R, R], delete: all(R) },
+    why: 'A tenant reads and edits only their own record; records come from sign-up or from the owner typing a new tenant (M28); tenants are marked inactive, never deleted.',
   },
   {
     name: 'room_assignments', target: "ben's current room",

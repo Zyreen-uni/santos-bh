@@ -138,7 +138,7 @@ test('a taken username is refused', async ({ page }) => {
   await page.getByLabel('Confirm Password', { exact: true }).fill('password1');
   await page.getByRole('button', { name: 'Register' }).click();
   await expect(page.getByRole('dialog')).toContainText('Invalid Input');
-  await expect(page.getByRole('dialog')).toContainText('Username has already been taken');
+  await expect(page.getByRole('dialog')).toContainText('That username is taken. Choose another one.');
 });
 
 test('route guards: signed out goes to Login, a tenant cannot open /admin, the owner cannot open /tenant', async ({ page }) => {

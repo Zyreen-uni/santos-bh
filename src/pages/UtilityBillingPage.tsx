@@ -294,10 +294,10 @@ function BillsForm({ data, canEdit, myRoomId, isAdmin }: { data: UtilityData; ca
         </p>
         {canEdit && (
           <div className="flex gap-2.5">
-            <button type="button" className={cn(btn.soft, 'flex-1 bg-card lg:hidden')} onClick={() => navigate(isAdmin ? '/admin' : '/tenant')}>
+            <button type="button" className={cn(btn.soft, 'flex-1 bg-card')} onClick={() => navigate(isAdmin ? '/admin' : '/tenant')}>
               Back
             </button>
-            <button type="submit" className={cn(btn.primary, 'flex-[2] py-[15px] lg:w-full')} disabled={save.isPending}>
+            <button type="submit" className={cn(btn.primary, 'flex-[2] py-[15px]')} disabled={save.isPending}>
               {save.isPending ? 'Saving...' : 'Compute Bills'}
             </button>
           </div>

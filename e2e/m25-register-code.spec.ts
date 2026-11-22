@@ -68,7 +68,7 @@ test('Back keeps the form; capital letters, an empty email and a taken username 
   await page.getByLabel('Username', { exact: true }).fill('maria.reyes');
   await page.getByLabel('Email').fill(`other.${email}`);
   await page.getByRole('button', { name: 'Register' }).click();
-  await expect(page.getByRole('dialog')).toContainText('Username has already been taken');
+  await expect(page.getByRole('dialog')).toContainText('That username is taken. Choose another one.');
   await screen(page, info, 'M25', 'username-taken');
 });
 

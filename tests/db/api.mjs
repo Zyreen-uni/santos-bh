@@ -1,5 +1,5 @@
-// M21 Part B7: the API functions against the real local Supabase, with no mocks, BE-IT-658 upward. M27 removed
-// api/admin/accounts and api/admin/password (BE-IT-656, 657): tenants register themselves and use Forgot Password.
+// M21 Part B7: the API functions against the real local Supabase, with no mocks, BE-IT-656 upward. M27 removed
+// api/admin/accounts and api/admin/password (BE-IT-656, 657); M28 put them back on the tenant profile.
 // The real handlers in api/ are loaded through Vite (as the dev server runs them) and called with real logins.
 // Auth cannot run inside the database test transaction, so these run after it, on their own temporary accounts
 // (it.*@santosbh.local) and tenant records, which are removed again at the end, pass or fail.
@@ -11,6 +11,16 @@ const PASSWORD = 'it-start-2026';
 
 export function apiCases() {
   return [
+    {
+      id: 'BE-IT-656', req: 'FR-005', module: 'M3', title: 'api/admin/accounts creates a login that is linked to the tenant record and can sign in; an inactive tenant is refused',
+      input: 'As the owner, POST { tenantId: <new tenant>, username: it.fe, password } to api/admin/accounts.',
+      expected: '201; auth has it.fe@santosbh.local; the tenant record has the login; it.fe signs in; a tenant caller gets 403; the same username again gets 409 "That username is taken. Choose another one."; an inactive record gets 409.',
+    },
+    {
+      id: 'BE-IT-657', req: 'FR-028', module: 'M19', title: 'api/admin/password resets a tenant password: the new one signs in, the old one does not, one log row without the password',
+      input: 'As the owner, POST { tenantId: <it.ben>, password: <a new password> } to api/admin/password.',
+      expected: '200; it.ben signs in with the new password and not with the old one; one auth_password log row that does not contain the password; a tenant caller gets 403.',
+    },
     {
       id: 'BE-IT-658', req: 'FR-031', module: 'M11', title: 'api/account/username changes the profile and the login email together',
       input: 'As it.carl, POST { username: it.carl2 } to api/account/username; then a username already taken.',
@@ -24,7 +34,7 @@ export function apiCases() {
     {
       id: 'BE-IT-677', req: 'FR-035', module: 'M25', title: 'api/account/register refuses an empty box, capital letters, a taken username, a used email and a second code within 60 seconds',
       input: 'POST step "send" with no email; with username It.Joy; with username it.ben; with the email it.nina already has; then a good form twice in a row.',
-      expected: '400 "Please fill in every box"; 400 "Username must use small letters only."; 409 "Username has already been taken"; 409 "Email has already been used"; 200 then 429 with the seconds to wait, and only one email.',
+      expected: '400 "Please fill in every box"; 400 "Username must use small letters only."; 409 "That username is taken. Choose another one."; 409 "Email has already been used"; 200 then 429 with the seconds to wait, and only one email.',
     },
     {
       id: 'BE-IT-678', req: 'FR-035', module: 'M25', title: 'public sign-up is off, so nobody can skip the email code',
@@ -34,7 +44,7 @@ export function apiCases() {
     {
       id: 'BE-IT-679', req: 'FR-035', module: 'M25', title: 'api/account/register refuses at Verify a username or an email that someone took after the code was sent',
       input: 'Send a code for it.kim; then an account it.kim is made; verify with the right code. Send a code for it.lee (it.lee@example.test); then it.ben gets that email; verify with the right code.',
-      expected: '409 "Username has already been taken" and 409 "Email has already been used"; still only one it.kim login and no it.lee login.',
+      expected: '409 "That username is taken. Choose another one." and 409 "Email has already been used"; still only one it.kim login and no it.lee login.',
     },
     {
       id: 'BE-IT-680', req: 'FR-035', module: 'M25', title: 'api/account/register locks a code after 5 wrong tries, so the right code no longer makes the account',
@@ -49,7 +59,7 @@ export function apiCases() {
     {
       id: 'BE-IT-684', req: 'FR-036', module: 'M26', title: 'api/account/forgot gives the same answer for an unknown or inactive account and sends nothing; an account with no email is told to ask the owner',
       input: 'POST step "send" for nobody.here; for it.carl after the owner marks it inactive; for it.joy with no email.',
-      expected: 'nobody.here and inactive it.carl: 200 with the same message and no email sent; it.joy: 409 "This account has no email. Ask the owner to add your email, then try again."',
+      expected: 'nobody.here and inactive it.carl: 200 with the same message and no email sent; it.joy: 409 "This account has no email. Ask the owner to reset your password."',
     },
     {
       id: 'BE-IT-688', req: 'FR-037', module: 'M27', title: 'api/account/register refuses a full name or contact number another active tenant has, and takes them once that tenant is inactive',
@@ -97,6 +107,8 @@ export async function runApiTests({ db, local, record }) {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
   try {
     const load = async (p) => (await vite.ssrLoadModule(p)).default;
+    const accounts = await load('/api/admin/accounts.ts');
+    const password = await load('/api/admin/password.ts');
     const username = await load('/api/account/username.ts');
     const register = await load('/api/account/register.ts');
     const mailUrl = local.mailUrl;
@@ -106,8 +118,39 @@ export async function runApiTests({ db, local, record }) {
     await makeUser('it.ben');
     await makeUser('it.carl');
     const ownerToken = await signIn('it.owner', PASSWORD);
+    const benToken = await signIn('it.ben', PASSWORD);
     const cases = apiCases();
     const byId = (id) => cases.find((c) => c.id === id);
+
+    await record(byId('BE-IT-656'), async () => {
+      const fe = (await db.query(`insert into public.tenants (full_name, contact_number) values ('IT FE', '0917') returning tenant_id`)).rows[0].tenant_id;
+      made.tenants.push(fe);
+      const r = await call(accounts, ownerToken, { tenantId: fe, username: 'it.fe', password: PASSWORD });
+      check(r.status === 201, `owner: ${r.status} ${JSON.stringify(r.body)}`);
+      made.users.push(r.body.userId);
+      const linked = (await db.query(`select t.user_id = u.id as ok from public.tenants t join auth.users u on u.email = 'it.fe@santosbh.local' where t.tenant_id = $1`, [fe])).rows[0];
+      check(linked?.ok === true, 'the tenant record is not linked to the new login');
+      check(!!(await signIn('it.fe', PASSWORD)), 'it.fe cannot sign in');
+      check((await call(accounts, benToken, { tenantId: fe, username: 'it.other', password: PASSWORD })).status === 403, 'a tenant was not refused');
+      const other = (await db.query(`insert into public.tenants (full_name, contact_number) values ('IT Other', '0917') returning tenant_id`)).rows[0].tenant_id;
+      made.tenants.push(other);
+      const taken = await call(accounts, ownerToken, { tenantId: other, username: 'it.fe', password: PASSWORD });
+      check(taken.status === 409 && taken.body.error === 'That username is taken. Choose another one.', `taken: ${JSON.stringify(taken.body)}`);
+      await db.query(`update public.tenants set status = 'inactive' where tenant_id = $1`, [other]);
+      check((await call(accounts, ownerToken, { tenantId: other, username: 'it.other', password: PASSWORD })).status === 409, 'an inactive record was not refused');
+    });
+
+    await record(byId('BE-IT-657'), async () => {
+      const ben = (await db.query(`select tenant_id from public.tenants t join auth.users u on u.id = t.user_id where u.email = 'it.ben@santosbh.local'`)).rows[0].tenant_id;
+      check((await call(password, benToken, { tenantId: ben, password: 'it-new-2026' })).status === 403, 'a tenant was not refused');
+      const r = await call(password, ownerToken, { tenantId: ben, password: 'it-new-2026' });
+      check(r.status === 200, `owner: ${r.status} ${JSON.stringify(r.body)}`);
+      check(!!(await signIn('it.ben', 'it-new-2026')), 'the new password does not sign in');
+      check(!(await signIn('it.ben', PASSWORD)), 'the old password still signs in');
+      const logs = (await db.query(`select * from public.activity_logs where table_name = 'auth_password' and record_id = $1`, [String(ben)])).rows;
+      check(logs.length === 1, `${logs.length} log rows`);
+      check(!JSON.stringify(logs).includes('it-new-2026'), 'the log row holds the password');
+    });
 
     await record(byId('BE-IT-658'), async () => {
       const carlToken = await signIn('it.carl', PASSWORD);
@@ -147,7 +190,7 @@ export async function runApiTests({ db, local, record }) {
       const caps = await send({ username: 'It.Joy' });
       check(caps.status === 400 && caps.body.error === 'Username must use small letters only.', `caps: ${JSON.stringify(caps.body)}`);
       const taken = await send({ username: 'it.ben' });
-      check(taken.status === 409 && taken.body.error === 'Username has already been taken', `taken: ${JSON.stringify(taken.body)}`);
+      check(taken.status === 409 && taken.body.error === 'That username is taken. Choose another one.', `taken: ${JSON.stringify(taken.body)}`);
       const used = await send({ email: 'IT.Nina@example.test' });
       check(used.status === 409 && used.body.error === 'Email has already been used', `used email: ${JSON.stringify(used.body)}`);
       await clearMail(mailUrl, 'it.joy@example.test');
@@ -165,7 +208,7 @@ export async function runApiTests({ db, local, record }) {
       const kimCode = await latestCode(mailUrl, kim.email);
       await makeUser('it.kim');
       const takenName = await call(register, null, { step: 'verify', ...kim, code: kimCode });
-      check(takenName.status === 409 && takenName.body.error === 'Username has already been taken', `username: ${takenName.status} ${JSON.stringify(takenName.body)}`);
+      check(takenName.status === 409 && takenName.body.error === 'That username is taken. Choose another one.', `username: ${takenName.status} ${JSON.stringify(takenName.body)}`);
       check((await db.query(`select 1 from auth.users where email = 'it.kim@santosbh.local'`)).rowCount === 1, 'a second it.kim login');
 
       const lee = form({ username: 'it.lee', email: 'it.lee@example.test', fullName: 'IT Lee Go', contactNumber: '0917 555 0105' });
@@ -201,7 +244,7 @@ export async function runApiTests({ db, local, record }) {
       const current = (await signIn('it.ben', PASSWORD)) ? PASSWORD : 'it-new-2026';
       await clearMail(mailUrl, email);
       const sent = await call(forgot, null, { step: 'send', who: email });
-      check(sent.status === 200 && sent.body.message === 'If the account has an email, we sent a code to i***@example.test. It works for 10 minutes.', `send: ${sent.status} ${JSON.stringify(sent.body)}`);
+      check(sent.status === 200 && sent.body.message === 'If the account has an email, a code was sent to i***@example.test. It works for 10 minutes.', `send: ${sent.status} ${JSON.stringify(sent.body)}`);
       const code = await latestCode(mailUrl, email);
       check(/^\d{6}$/.test(code), 'no code in the mail catcher');
       const wrong = await call(forgot, null, { step: 'reset', who: 'it.ben', code: code === '000000' ? '111111' : '000000', password: 'it-forgot-2026', confirmPassword: 'it-forgot-2026' });
@@ -216,7 +259,7 @@ export async function runApiTests({ db, local, record }) {
 
     await record(byId('BE-IT-684'), async () => {
       const forgot = await load('/api/account/forgot.ts');
-      const SAME = 'If the account has an email, we sent a code to it. It works for 10 minutes.';
+      const SAME = 'If the account has an email, a code was sent to it. It works for 10 minutes.';
       await clearMail(mailUrl, 'nobody.here@example.test');
       const unknown = await call(forgot, null, { step: 'send', who: 'nobody.here' });
       check(unknown.status === 200 && unknown.body.message === SAME, `unknown: ${JSON.stringify(unknown.body)}`);
@@ -229,7 +272,7 @@ export async function runApiTests({ db, local, record }) {
       check((await mailCount(mailUrl, 'it.carl@example.test')) === 0, 'an inactive account got an email');
       await makeUser('it.joy2');
       const noEmail = await call(forgot, null, { step: 'send', who: 'it.joy2' });
-      check(noEmail.status === 409 && noEmail.body.error === 'This account has no email. Ask the owner to add your email, then try again.', `no email: ${JSON.stringify(noEmail.body)}`);
+      check(noEmail.status === 409 && noEmail.body.error === 'This account has no email. Ask the owner to reset your password.', `no email: ${JSON.stringify(noEmail.body)}`);
     });
 
     await record(byId('BE-IT-678'), async () => {

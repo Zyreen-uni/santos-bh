@@ -5,6 +5,8 @@ Build `scripts/seed.mjs`. It uses the local Supabase service role key from `npx 
 - Owner: Brian Santos, username `owner`, role admin. Owner GCash: Brian Santos, 0917 555 0123.
 - Rooms and active tenants: 101 (7), 102 (6), 201 (8), 202 (6), 203 (0). Total 27.
 - Maria Reyes: Room 102, the tenant manager.
+- Fe Ramos (0920 444 5566): an older active tenant record with no login and no room yet, for Create Login (M28). She
+  is not in the 27 because she has no room.
 - Other named tenants: Luis (Room 101), Ana, Carla, Rina (unpaid), Jose Tan.
 - Monthly rent PHP 1,500. Due day 25.
 - October 2026 utility bills, saved by Maria Reyes on Oct 15:

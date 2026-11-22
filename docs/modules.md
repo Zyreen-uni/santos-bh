@@ -275,3 +275,20 @@ api/admin/password.ts, register checks, tests.
   been used" or "Contact number has already been used". Marking a tenant inactive frees them.
 - Checks: db tests for the unique rules (active only) and the room assignment; unit tests; e2e: a new tenant registers,
   the owner adds them to a room, they see the room; used name, email and number refused.
+
+## M28 Create Login and Reset Password back on the tenant profile (FR-005, FR-028)
+Asked by the human on 2026-11-21: nothing is removed from the QA test cases, and every case passes on the system.
+Scope: api/admin/accounts.ts, api/admin/password.ts (from before M27), TenantsPage, seed, tests.
+- The owner's tenant profile shows Create Login for an active record with no login and Reset Password for an active
+  tenant with a login. Both stay off the Manage Tenants list. Add Tenant works both ways: type a new tenant (add_tenant, back in
+  migration 20261122000000_qa_testcases.sql) or pick a registered tenant (M27).
+- QA wording and UI from "TestCase 1 - revised.xlsx" (see docs/decisions.md 2026-11-22): Logout?, Assign Tenant
+  Manager?, taken username text, overpayment text, payments search by receipt #, Receipt and Download on a row,
+  Download all for the month, Save on Edit Announcement, proof types text, Subject stops at 150 with a message,
+  full rooms "(full)", Back on the tenant profile and on Utility Billing at every width.
+- Create Login refuses an inactive record, a taken username ("That username is taken. Choose another one.") and bad input; the
+  new login is linked to the record and can sign in, then the tenant shows in Add Tenant. Reset Password: the new
+  password signs in, the old one does not, one history row without the password.
+- The sample data gets one older record with no login and no room (Fe Ramos), so Create Login can be tried.
+- Checks: unit tests BE-UT-001 to 016 back plus BE-UT-072 (inactive); api tests BE-IT-656, 657 back; e2e: Create
+  Login for Fe Ramos then Add Tenant, owner Reset Password, a tenant cannot use the owner API.

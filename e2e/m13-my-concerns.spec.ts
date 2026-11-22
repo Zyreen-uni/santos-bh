@@ -128,3 +128,17 @@ test('Announcements shows only the published posts, newest first, with the owner
   await expect(page).toHaveURL(/\/tenant\/concerns$/);
   await expect(card(page, 'Leaking roof')).toBeVisible();
 });
+
+// M28 (TC-MCON-04): the Subject box stops at 150 characters and says so.
+test('the Subject stops at 150 characters with a message', async ({ page }) => {
+  await openConcerns(page, 'luis.cruz');
+  await page.getByRole('button', { name: '+ Submit Concern' }).click();
+  const form = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Submit Concern' }) });
+  await form.getByLabel('Subject').fill('a'.repeat(149));
+  await expect(form.getByText('149/150 characters')).toBeVisible();
+  await expect(form.getByText('The subject stops at 150 characters.')).toHaveCount(0);
+  await form.getByLabel('Subject').fill('b'.repeat(160));
+  await expect(form.getByLabel('Subject')).toHaveValue('b'.repeat(150));
+  await expect(form.getByText('The subject stops at 150 characters.')).toBeVisible();
+  await form.getByRole('button', { name: 'Cancel' }).click();
+});

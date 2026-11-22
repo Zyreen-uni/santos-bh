@@ -52,7 +52,8 @@ async function addTenant(page: Page, name: string, room = '203') {
   await page.getByRole('button', { name: '+ Add Tenant' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('heading', { name: 'Add Tenant' })).toBeVisible();
-  await selectStarting(dialog.getByLabel('Registered Tenant'), `${name} (`);
+  await dialog.getByLabel('Registered tenant').check(); // M28: Add Tenant opens on New tenant
+  await selectStarting(dialog.getByLabel('Registered Tenant', { exact: true }), `${name} (`);
   await selectStarting(dialog.getByLabel('Room'), `${room} (`);
   await dialog.getByLabel('Date Started').fill('2026-10-19');
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
@@ -118,6 +119,9 @@ test('view a tenant profile with the rental history', async ({ page }, info) => 
   await expect(history.nth(1)).toContainText('Room 203, Building 2');
   await expect(history.nth(1)).toContainText('Jan 6, 2026 to May 31, 2026');
   await screen(page, info, 'M3', 'profile');
+  // TC-TPL-17: Back closes the profile of an active tenant too.
+  await dialog.getByRole('button', { name: 'Back' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
 test('search finds a tenant, or says "No Tenant Found"', async ({ page }) => {
@@ -143,11 +147,11 @@ test('add a registered tenant to a room, edit and move rooms, then mark inactive
   await registerTenant(browser, info, name, username, 'paolo-pass-2026');
   await openTenants(page);
   await page.getByRole('button', { name: '+ Add Tenant' }).click();
-  // Wait for the list: read too early, it is empty and "201 is not offered" would pass without checking anything.
   await expect(page.getByRole('dialog').getByLabel('Room').locator('option').first()).toBeAttached();
   const options = await page.getByRole('dialog').getByLabel('Room').locator('option').allTextContents();
-  expect(options).not.toContain('201 (0 slots left)');
-  expect(options.some((o) => o.startsWith('201'))).toBe(false); // full room is not offered
+  // M28 (TC-TEN-07): a full room shows as full, and Save refuses it (the typed-tenant test below).
+  expect(options).toContain('201 (full)');
+  expect(options).toEqual(expect.arrayContaining(['203 (8 slots left)', '101 (1 slot left)'])); // every active room, with its free beds
   await screen(page, info, 'M3', 'add-tenant');
   await page.getByRole('button', { name: 'Cancel' }).click();
 
@@ -172,10 +176,11 @@ test('add a registered tenant to a room, edit and move rooms, then mark inactive
   await expect(page.getByRole('dialog').getByRole('listitem').nth(1)).toContainText('Room 203, Building 2');
   await page.getByRole('button', { name: 'Close' }).click();
 
-  // M27: the owner has no login tools; the tenant's own account now has a room.
+  // The tenant's own account now has a room. It has a login, so the profile offers Reset Password, not Create Login (M28).
   await card(page, name).getByRole('button', { name: 'View' }).click();
   await expect(page.getByRole('dialog')).toContainText(username);
-  await expect(page.getByRole('dialog').getByRole('button', { name: /Create Login|Reset Password/ })).toHaveCount(0);
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Reset Password' })).toBeVisible();
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Create Login' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Close' }).click();
   const tenant = await asTenant(browser, info);
   await login(tenant.page, username, 'paolo-pass-2026');
@@ -203,19 +208,20 @@ test('"Invalid Input" when the Add Tenant date is empty, and OK goes back; only 
   await openTenants(page);
   await page.getByRole('button', { name: '+ Add Tenant' }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByLabel('Registered Tenant').locator('option').first()).toBeAttached();
-  const people = await dialog.getByLabel('Registered Tenant').locator('option').allTextContents();
+  await dialog.getByLabel('Registered tenant').check();
+  await expect(dialog.getByLabel('Registered Tenant', { exact: true }).locator('option').first()).toBeAttached();
+  const people = await dialog.getByLabel('Registered Tenant', { exact: true }).locator('option').allTextContents();
   expect(people.some((o) => o.startsWith(`${name} (`))).toBe(true);
   expect(people.some((o) => o.startsWith('Maria Reyes'))).toBe(false); // has a room
   expect(people.some((o) => o.startsWith('Fe '))).toBe(false); // a record with no login
-  await selectStarting(dialog.getByLabel('Registered Tenant'), `${name} (`);
+  await selectStarting(dialog.getByLabel('Registered Tenant', { exact: true }), `${name} (`);
   await dialog.getByLabel('Date Started').fill('');
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   const invalid = page.getByRole('dialog').filter({ hasText: 'Invalid Input' });
   await expect(invalid).toContainText('Please choose a room and the date started.');
   await screen(page, info, 'M3', 'invalid-input');
   await invalid.getByRole('button', { name: 'OK' }).click();
-  await expect(dialog.getByLabel('Registered Tenant')).toHaveValue(/\d+/);
+  await expect(dialog.getByLabel('Registered Tenant', { exact: true })).toHaveValue(/\d+/);
 });
 
 test('the database refuses a 9th tenant in a full room', async ({ page, browser }, info) => {
@@ -250,7 +256,7 @@ test('manager swap, and an inactive manager loses access', async ({ page, browse
     const dialog = page.getByRole('dialog');
     await selectStarting(dialog.getByLabel('Active Tenant'), `${who},`);
     await dialog.getByRole('button', { name: 'Assign' }).click();
-    await expect(page.getByRole('dialog').filter({ hasText: 'Make Tenant Manager?' })).toBeVisible();
+    await expect(page.getByRole('dialog').filter({ hasText: 'Assign Tenant Manager?' })).toBeVisible();
     await page.getByRole('button', { name: 'Yes, Assign' }).click();
     await expect(page.getByRole('dialog').filter({ hasText: 'Tenant Manager Assigned' })).toBeVisible();
     await page.getByRole('button', { name: 'OK' }).click();
@@ -310,4 +316,99 @@ test('M27: Edit Tenant refuses a full name or a contact number another active te
   await dialog.getByLabel('Contact #').fill('0917-123-4567'); // Maria's number, other spacing
   await dialog.getByRole('button', { name: 'Save Changes' }).click();
   await expect(page.getByRole('dialog').filter({ hasText: 'Invalid Input' })).toContainText('Contact number has already been used');
+});
+
+test('M28: Create Login for an older record with no login (Fe Ramos); a taken username is refused; then Add Tenant lists her', async ({ page, browser }, info) => {
+  const username = `fe.${tag(info)}`;
+  await openTenants(page);
+  await page.getByRole('button', { name: /^No Room \(\d+\)$/ }).click();
+  await card(page, 'Fe Ramos').getByRole('button', { name: 'View' }).click();
+  const profile = page.getByRole('dialog');
+  await expect(profile).toContainText('No login yet');
+  await expect(profile.getByRole('button', { name: 'Reset Password' })).toHaveCount(0);
+  await profile.getByRole('button', { name: 'Create Login' }).click();
+  const form = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Create Login' }) });
+  await expect(form).toContainText('For Fe Ramos. Give the tenant this username and password.');
+  await form.getByLabel('Username', { exact: true }).fill('maria.reyes');
+  await form.getByLabel('Password', { exact: true }).fill('fe-pass-2026');
+  await form.getByRole('button', { name: 'Create Login' }).click();
+  const invalid = page.getByRole('dialog').filter({ hasText: 'Invalid Input' });
+  await expect(invalid).toContainText('That username is taken. Choose another one.');
+  await invalid.getByRole('button', { name: 'OK' }).click();
+  await form.getByLabel('Username', { exact: true }).fill(username);
+  await expectNoHorizontalScroll(page);
+  await screen(page, info, 'M3', 'create-login');
+  await form.getByRole('button', { name: 'Create Login' }).click();
+  const done = page.getByRole('dialog').filter({ hasText: 'Login Created' });
+  await expect(done).toContainText(`Fe Ramos can now log in as ${username}.`);
+  await done.getByRole('button', { name: 'OK' }).click();
+
+  const tenant = await asTenant(browser, info);
+  await login(tenant.page, username, 'fe-pass-2026');
+  await expect(tenant.page.getByRole('heading', { name: 'Hi, Fe' })).toBeVisible();
+  await tenant.ctx.close();
+
+  // She has a login and no room now, so Add Tenant offers her.
+  await page.reload();
+  await page.getByRole('button', { name: '+ Add Tenant' }).click();
+  await page.getByRole('dialog').getByLabel('Registered tenant').check();
+  const people = page.getByRole('dialog').getByLabel('Registered Tenant', { exact: true });
+  await expect(people.locator('option').first()).toBeAttached();
+  expect(await people.locator('option').allTextContents()).toContain(`Fe Ramos (${username})`);
+});
+
+test('M28 (TC-TEN-06, 07, 08, TC-TPL-06, 07): the owner types a new tenant; a full room and an empty name are refused; Create Login lets the tenant in', async ({ page, browser }, info) => {
+  const name = `Typed ${tag(info)}`;
+  const username = `typed.${tag(info)}`;
+  const contact = `0939 ${String(Date.now()).slice(-7, -4)} ${String(Date.now()).slice(-4)}`;
+  await openTenants(page);
+  await page.getByRole('button', { name: '+ Add Tenant' }).click();
+  const dialog = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Add Tenant' }) });
+  await expect(dialog.getByLabel('New tenant')).toBeChecked();
+  const invalid = page.getByRole('dialog').filter({ hasText: 'Invalid Input' });
+  // TC-TEN-08: the full name is required.
+  await dialog.getByLabel('Contact #').fill(contact);
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(invalid).toContainText('Please fill in the full name and contact number.');
+  await invalid.getByRole('button', { name: 'OK' }).click();
+  // TC-TEN-07: Room 201 is full (8 of 8) and is refused.
+  await dialog.getByLabel('Full Name').fill(name);
+  await selectStarting(dialog.getByLabel('Room'), '201 (full)');
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(invalid).toContainText('Room 201 is full. Choose another room.');
+  await invalid.getByRole('button', { name: 'OK' }).click();
+  // TC-TEN-06: saved in Room 203.
+  await selectStarting(dialog.getByLabel('Room'), '203 (');
+  await dialog.getByLabel('Date Started').fill('2026-10-19');
+  await expectNoHorizontalScroll(page);
+  await screen(page, info, 'M3', 'add-new-tenant');
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('dialog').filter({ hasText: 'Tenant Added Successfully' })).toBeVisible();
+  await page.getByRole('button', { name: 'OK' }).click();
+  await showRoom(page, '203');
+  // TC-TPL-06: the new tenant has no login; Create Login makes one.
+  await card(page, name).getByRole('button', { name: 'View' }).click();
+  const profile = page.getByRole('dialog');
+  await expect(profile).toContainText('No login yet');
+  await profile.getByRole('button', { name: 'Create Login' }).click();
+  const form = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Create Login' }) });
+  await form.getByLabel('Username', { exact: true }).fill('owner');
+  await form.getByLabel('Password', { exact: true }).fill('typed-pass-2026');
+  await form.getByRole('button', { name: 'Create Login' }).click();
+  await expect(invalid).toContainText('That username is taken. Choose another one.'); // TC-TPL-08
+  await invalid.getByRole('button', { name: 'OK' }).click();
+  await form.getByLabel('Username', { exact: true }).fill(username);
+  await form.getByRole('button', { name: 'Create Login' }).click();
+  await expect(page.getByRole('dialog').filter({ hasText: 'Login Created' })).toBeVisible();
+  await page.getByRole('button', { name: 'OK' }).click();
+  // TC-TPL-07: the tenant logs in and sees the room.
+  const tenant = await asTenant(browser, info);
+  await login(tenant.page, username, 'typed-pass-2026');
+  await expect(tenant.page.getByRole('heading', { name: `Hi, ${name.split(' ')[0]}` })).toBeVisible();
+  await tenant.page.goto('/tenant/room');
+  await expect(tenant.page.getByText('Room 203').first()).toBeVisible();
+  await tenant.ctx.close();
+  await page.reload();
+  await showRoom(page, '203');
+  await markInactive(page, name);
 });

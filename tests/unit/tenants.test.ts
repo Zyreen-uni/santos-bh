@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkAddTenant, checkTenant, openRooms, shortDate, slotsLabel, waitingForRoom, type Tenant, type TenantForm } from '@/lib/tenants';
+import { activeRooms, checkAddTenant, checkTenant, openRooms, shortDate, slotsLabel, waitingForRoom, type Tenant, type TenantForm } from '@/lib/tenants';
 import type { Room } from '@/lib/rooms';
 
 const room = (n: string, occupants: number, extra: Partial<Room> = {}): Room => ({
@@ -22,6 +22,17 @@ describe('openRooms', () => {
 
   it("keeps the tenant's own room even when it is full", () => {
     expect(openRooms(ROOMS, ROOMS[2]).map((r) => r.room_number)).toContain('201');
+  });
+});
+
+describe('activeRooms (Add Tenant, M28)', () => {
+  it('lists every active room, full ones too, so Save can refuse a full room (TC-TEN-07)', () => {
+    expect(activeRooms(ROOMS).map(slotsLabel)).toEqual(['203 (8 slots left)', '102 (2 slots left)', '202 (2 slots left)', '101 (1 slot left)', '201 (full)']);
+    expect(checkTenant(form({ roomId: '201' }), ROOMS)).toBe('Room 201 is full. Choose another room.');
+  });
+
+  it('asks for the full name when it is left empty (TC-TEN-08)', () => {
+    expect(checkTenant(form({ fullName: '' }), ROOMS)).toBe('Please fill in the full name and contact number.');
   });
 });
 

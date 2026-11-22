@@ -79,8 +79,7 @@ function PhotoSheet({ profile, onClose, onDone }: { profile: MyProfile; onClose:
         {profile.photo_path && (
           <button type="button" className={cn(option, 'text-bad')} onClick={() => dropPhoto.mutate()} disabled={dropPhoto.isPending}>
             <Trash2 size={20} aria-hidden />
-            <span className="md:hidden">Remove Photo</span>
-            <span className="max-md:hidden">Remove</span>
+            Remove Photo
           </button>
         )}
         <button type="button" className={cn(btn.soft, 'mt-1')} onClick={onClose}>
@@ -151,7 +150,7 @@ function EditProfile({ profile, onClose, onDone }: { profile: MyProfile; onClose
                   onClick={() => (photo ? setPhotoFile(null) : dropPhoto.mutate())}
                   disabled={dropPhoto.isPending}
                 >
-                  Remove
+                  Remove Photo
                 </button>
               )}
             </div>

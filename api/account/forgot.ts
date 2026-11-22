@@ -11,10 +11,10 @@ import { CHECK_TEXT, CODE, hashCode, maskEmail, newCode, type CheckResult } from
 import { sendCode } from '../../lib/mail.js';
 import { HttpError, type ApiRequest, type ApiResponse } from '../../lib/http.js';
 
-// The owner cannot reset passwords (M27); they add the email in Edit Tenant, then the tenant tries again.
-export const NO_EMAIL = 'This account has no email. Ask the owner to add your email, then try again.';
-export const sentText = (to: string) => `If the account has an email, we sent a code to ${to}. It works for 10 minutes.`;
-export const SENT_UNKNOWN = 'If the account has an email, we sent a code to it. It works for 10 minutes.';
+// A tenant with no email asks the owner, who uses Reset Password on the tenant profile (M28, TC-FPW-07).
+export const NO_EMAIL = 'This account has no email. Ask the owner to reset your password.';
+export const sentText = (to: string) => `If the account has an email, a code was sent to ${to}. It works for 10 minutes.`;
+export const SENT_UNKNOWN = 'If the account has an email, a code was sent to it. It works for 10 minutes.';
 
 interface Body { step?: string; who?: string; code?: string; password?: string; confirmPassword?: string }
 interface Target { user_id: string; username: string; email: string | null; status: string; tenant_id: number | null }

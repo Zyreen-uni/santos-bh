@@ -1,8 +1,8 @@
-# Needs a human: put M24 to M27 on the live app
+# Needs a human: put M24 to M28 on the live app
 
 M24 to M27 (QA, 2026-11-20 and 2026-11-21) are built, tested and reviewed (reports/reviews/M24.md to M27.md say
-VERDICT: PASS) and committed locally. Nothing was pushed, deployed or changed in the cloud Supabase.
-Last full run: 245 unit, 650 database and 354 end-to-end tests, all passed, none skipped.
+VERDICT: PASS), and M28 too (reports/reviews/M28.md). Committed locally; nothing was pushed, deployed or
+changed in the cloud Supabase. Last full run: 265 unit, 652 database and 375 end-to-end tests, all passed, none skipped.
 
 What changed for users:
 - Login takes the username or the email (M24). "Username has already been taken" when a username is used.
@@ -10,6 +10,10 @@ What changed for users:
 - "Forgot password?" on Login emails a code to reset the password, for the owner and tenants (M26).
 - Add Tenant picks a tenant who already registered; Create Login and Reset Password are gone from Manage Tenants;
   no two active tenants may share a full name, email or contact number (M27).
+
+M28 (2026-11-22): the fails in "TestCase 1 - revised with results (deployed app).xlsx". Create Login and Reset
+Password are back on the tenant profile, Add Tenant works both ways, and the QA wording and buttons match the file.
+The Register code, Forgot Password and email login fails go away once steps 2 to 7 are done.
 
 ## Steps (in this order)
 1. Before the migrations, check the cloud data for duplicates among active tenants, or step 3 fails. In the Supabase
@@ -23,12 +27,13 @@ What changed for users:
    ```
    Each must return no rows. If one does, fix those tenant records first (Edit Tenant, or mark the old one inactive).
 2. Push the branch: `git push` (merge on GitHub if you use a pull request).
-3. Apply the four new migrations to the cloud project, in order (Supabase CLI `supabase db push`, or paste each file
+3. Apply the five new migrations to the cloud project, in order (Supabase CLI `supabase db push`, or paste each file
    in the SQL editor):
    - supabase/migrations/20261120000000_email_login.sql
    - supabase/migrations/20261121000000_email_codes.sql
    - supabase/migrations/20261121000100_reset_target.sql
    - supabase/migrations/20261121000200_registered_tenants.sql
+   - supabase/migrations/20261122000000_qa_testcases.sql (M28: Add Tenant can type a new tenant again, QA wording)
 4. Supabase dashboard > Authentication > Sign In / Providers: turn OFF "Allow new users to sign up". Register now goes
    through /api/account/register, which checks the email code first; with sign-up on, someone could skip the code.
 5. Gmail for the codes: on the Gmail account that will send them, turn on 2-Step Verification, then make an App

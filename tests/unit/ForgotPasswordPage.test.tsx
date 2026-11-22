@@ -23,7 +23,7 @@ function renderForgot() {
   );
 }
 
-const SENT = 'If the account has an email, we sent a code to m***@gmail.com. It works for 10 minutes.';
+const SENT = 'If the account has an email, a code was sent to m***@gmail.com. It works for 10 minutes.';
 
 async function toCodeStep(who = 'maria.reyes') {
   fetchMock.mockReturnValueOnce(reply(200, { message: SENT }));
@@ -103,7 +103,7 @@ describe('ForgotPasswordPage', () => {
   });
 
   it('an account with no email is told to ask the owner', async () => {
-    fetchMock.mockReturnValueOnce(reply(409, { error: 'This account has no email. Ask the owner to add your email, then try again.' }));
+    fetchMock.mockReturnValueOnce(reply(409, { error: 'This account has no email. Ask the owner to reset your password.' }));
     renderForgot();
     await userEvent.type(screen.getByLabelText('Username or Email'), 'luis.cruz');
     await userEvent.click(screen.getByRole('button', { name: 'Send Code' }));

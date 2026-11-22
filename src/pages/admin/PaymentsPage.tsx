@@ -327,6 +327,27 @@ function DownloadDialog({ defaultMonth, onClose, onDone }: { defaultMonth: strin
   );
 }
 
+function RowDownload({ bill, payment, className }: { bill: Bill; payment: Payment; className: string }) {
+  const [problem, setProblem] = useState('');
+  const run = useMutation({
+    mutationFn: async () => {
+      const files = await fetchProofFiles(supabase, bill.billing_month);
+      const file = files.find((f) => f.payment_id === payment.payment_id);
+      if (!file) throw new Error('This proof is not in the list.');
+      await downloadProof(supabase, file);
+    },
+    onError: (e) => setProblem(e.message),
+  });
+  return (
+    <>
+      <button type="button" className={className} onClick={() => run.mutate()} disabled={run.isPending} aria-label={`Download the proof of ${bill.tenant_name}`}>
+        Download
+      </button>
+      <MessageDialog open={!!problem} onClose={() => setProblem('')} tone="bad" title="Could Not Download" message={problem} />
+    </>
+  );
+}
+
 function ActionButton({ bill, onOpen }: { bill: Bill; onOpen: (d: Dialog) => void }) {
   const proof = pendingProof(bill);
   const receipt = latestReceipt(bill);
@@ -339,10 +360,14 @@ function ActionButton({ bill, onOpen }: { bill: Bill; onOpen: (d: Dialog) => voi
     );
   }
   if (bill.status === 'paid' && receipt) {
+    // Receipt and, for a GCash payment, Download of the proof (TC-PAY-11, TC-PAY-22).
     return (
-      <button type="button" className={link} onClick={() => onOpen({ kind: 'receipt', bill, payment: receipt })} aria-label={`Receipt ${receipt.receipt_number} of ${bill.tenant_name}`}>
-        {receipt.receipt_number}
-      </button>
+      <span className="inline-flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
+        <button type="button" className={link} onClick={() => onOpen({ kind: 'receipt', bill, payment: receipt })} aria-label={`Receipt ${receipt.receipt_number} of ${bill.tenant_name}`}>
+          Receipt {receipt.receipt_number}
+        </button>
+        {receipt.proof_path && <RowDownload bill={bill} payment={receipt} className={link} />}
+      </span>
     );
   }
   return (
@@ -455,20 +480,35 @@ export default function PaymentsPage() {
   const { month, rows } = paymentRows(bills);
   const counts = statusCounts(rows);
   const due = rows.find((r) => r.billing_month === month)?.due_date;
-  const shown = (t: Tab) => rows.filter((r) => (t === 'all' || r.status === t) && (!filter || r.tenant_name.toLowerCase().includes(filter.toLowerCase())));
+  // Search matches a tenant name or a receipt number (TC-PAY-13, 14, 26).
+  const matches = (b: Bill, text: string) =>
+    b.tenant_name.toLowerCase().includes(text.toLowerCase()) || b.payments.some((p) => p.receipt_number?.toLowerCase().includes(text.toLowerCase()));
+  const shown = (t: Tab) => rows.filter((r) => (t === 'all' || r.status === t) && (!filter || matches(r, filter)));
+  const allMonth = useMutation({
+    mutationFn: async () => {
+      if (!month) throw new Error('There are no bills yet.');
+      const files = await fetchProofFiles(supabase, month);
+      if (!files.length) return false;
+      await downloadMonthProofs(supabase, month);
+      return true;
+    },
+    onSuccess: (ok) => {
+      if (!ok) setMessage({ title: 'No Proofs for This Month', text: `No tenant sent a GCash proof for ${month ? monthYear(month) : 'this month'}.`, tone: 'bad' });
+    },
+    onError: (e) => setMessage({ title: 'Could Not Download', text: e.message, tone: 'bad' }),
+  });
 
-  // Flowchart: Search, "Payment found?" Yes shows the tenant's payment history, No shows "No Payment Found".
+  // Flowchart: Search, "Payment found?" Yes shows the matching payments, No shows "No Payment Found". A tenant's
+  // name in a row opens their payment history (TC-PAY-25).
   function onSearch(e: FormEvent) {
     e.preventDefault();
-    const text = search.trim().toLowerCase();
+    const text = search.trim();
     if (!text) {
       setFilter('');
       return;
     }
-    const tenants = [...new Set(bills.filter((b) => b.tenant_name.toLowerCase().includes(text)).map((b) => b.tenant_id))];
-    if (!tenants.length) setMessage({ title: 'No Payment Found', text: `No payment for a tenant named "${search.trim()}".`, tone: 'bad' });
-    else if (tenants.length === 1) setDialog({ kind: 'history', tenantId: tenants[0] });
-    else setFilter(search.trim());
+    if (!rows.some((b) => matches(b, text))) setMessage({ title: 'No Payment Found', text: `No payment for a tenant name or receipt # "${text}".`, tone: 'bad' });
+    else setFilter(text);
   }
 
   return (
@@ -514,12 +554,12 @@ export default function PaymentsPage() {
             </div>
             <form role="search" onSubmit={onSearch} className="flex gap-2 max-md:w-full">
               <label htmlFor="payment-search" className="sr-only">
-                Search tenant name
+                Search tenant name or receipt #
               </label>
               <input
                 id="payment-search"
                 type="search"
-                placeholder="Search tenant name"
+                placeholder="Search tenant or receipt #"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="w-[230px] min-w-0 rounded-full border border-line-strong bg-card px-4 py-2.5 text-base text-ink max-md:grow"
@@ -534,11 +574,19 @@ export default function PaymentsPage() {
           </div>
           {filter && (
             <p className="m-0 mb-3 text-sm text-muted">
-              Showing tenants named "{filter}".{' '}
+              Showing payments that match "{filter}".{' '}
               <button type="button" className="cursor-pointer border-0 bg-transparent p-0 font-bold text-blue" onClick={() => { setFilter(''); setSearch(''); }}>
                 Show all
               </button>
             </p>
+          )}
+          {month && (
+            <div className="mb-3 flex justify-end">
+              <button type="button" className="inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-sm font-bold text-blue hover:text-navy" onClick={() => allMonth.mutate()} disabled={allMonth.isPending}>
+                <Download size={16} aria-hidden />
+                {allMonth.isPending ? 'Downloading...' : `Download all for ${monthYear(month)}`}
+              </button>
+            </div>
           )}
           <TransitionPanel activeIndex={TABS.findIndex((t) => t.id === tab)} transition={{ duration: 0.2, ease: 'easeOut' }} variants={{ enter: { opacity: 0, y: 6 }, center: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -6 } }}>
             {TABS.map((t) => (

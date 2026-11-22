@@ -5,14 +5,15 @@ import { AnimatedGroup } from '@/components/motion-primitives/animated-group';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Chip } from '@/components/ui/Chip';
 import { btn } from '@/components/ui/buttons';
-import { SelectField, TextField } from '@/components/ui/Field';
+import { PasswordField, SelectField, TextField } from '@/components/ui/Field';
 import { ConfirmDialog, MessageDialog, Modal } from '@/components/ui/Modal';
 import { initials } from '@/lib/auth';
-import { supabase } from '@/lib/supabase';
+import { supabase, USERNAME } from '@/lib/supabase';
 import {
-  checkAddTenant, checkTenant, fetchHistory, fetchTenants, openRooms, shortDate, slotsLabel, todayPH, waitingForRoom,
+  activeRooms, checkAddTenant, checkTenant, fetchHistory, fetchTenants, openRooms, shortDate, slotsLabel, todayPH, waitingForRoom,
   type AddTenantForm, type Tenant, type TenantForm, type TenantsData,
 } from '@/lib/tenants';
+import { checkNewPassword, MIN_PASSWORD } from '@/lib/validation';
 import { cn, peso, plainError } from '@/lib/utils';
 
 const CARDS = {
@@ -26,6 +27,8 @@ type Dialog =
   | { kind: 'edit'; tenant: Tenant }
   | { kind: 'view'; tenant: Tenant }
   | { kind: 'inactive'; tenant: Tenant }
+  | { kind: 'login'; tenant: Tenant }
+  | { kind: 'password'; tenant: Tenant }
   | { kind: 'manager' }
   | null;
 type Message = { title: string; text?: string; tone: 'ok' | 'bad' } | null;
@@ -142,6 +145,16 @@ function ProfileDialog({ tenant, rent, onClose, onOpen }: { tenant: Tenant; rent
             </ol>
           )}
         </section>
+        {tenant.status === 'active' && !tenant.user_id && (
+          <button type="button" className={btn.soft} onClick={() => onOpen({ kind: 'login', tenant })}>
+            Create Login
+          </button>
+        )}
+        {tenant.status === 'active' && tenant.user_id && (
+          <button type="button" className={btn.soft} onClick={() => onOpen({ kind: 'password', tenant })}>
+            Reset Password
+          </button>
+        )}
         <div className="grid grid-cols-2 gap-2.5">
           {tenant.status === 'active' ? (
             <>
@@ -152,34 +165,41 @@ function ProfileDialog({ tenant, rent, onClose, onOpen }: { tenant: Tenant; rent
                 Edit
               </button>
             </>
-          ) : (
-            <button type="button" className={cn(btn.soft, 'col-span-2')} onClick={onClose}>
-              Back
-            </button>
-          )}
+          ) : null}
+          <button type="button" className={cn(btn.soft, 'col-span-2')} onClick={onClose}>
+            Back
+          </button>
         </div>
       </div>
     </Modal>
   );
 }
 
-// M27 (FR-037): Add Tenant gives a room to a tenant who already registered (M25). The owner does not type new
-// tenants or make logins any more.
+// Add Tenant works two ways (M28, the QA test cases): type a new tenant's full name and contact number (add_tenant;
+// the owner then makes the login with Create Login on the profile), or pick a tenant who registered an account (M25,
+// assign_registered_tenant). Every active room is listed; a full room is refused on Save (TC-TEN-07).
 function AddTenantDialog({ data, onClose, onSaved }: { data: TenantsData; onClose: () => void; onSaved: (m: Message) => void }) {
   const queryClient = useQueryClient();
   const waiting = waitingForRoom(data.tenants);
-  const choices = openRooms(data.rooms);
-  const [form, setForm] = useState<AddTenantForm>(() => ({
+  const choices = activeRooms(data.rooms);
+  const [mode, setMode] = useState<'new' | 'registered'>('new');
+  const [form, setForm] = useState<AddTenantForm & TenantForm>(() => ({
     tenantId: String(waiting[0]?.tenant_id ?? ''), roomId: String(choices[0]?.room_id ?? ''), dateStarted: todayPH(),
+    fullName: '', contactNumber: '', email: '',
   }));
   const [error, setError] = useState('');
-  const set = (key: keyof AddTenantForm) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  const set = (key: keyof (AddTenantForm & TenantForm)) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
   const save = useMutation({
     mutationFn: async () => {
-      const { error: e } = await supabase.rpc('assign_registered_tenant', {
-        p_tenant_id: Number(form.tenantId), p_room_id: Number(form.roomId), p_date_started: form.dateStarted,
-      });
+      const { error: e } =
+        mode === 'new'
+          ? await supabase.rpc('add_tenant', {
+              p_full_name: form.fullName, p_contact_number: form.contactNumber, p_room_id: Number(form.roomId), p_date_started: form.dateStarted,
+            })
+          : await supabase.rpc('assign_registered_tenant', {
+              p_tenant_id: Number(form.tenantId), p_room_id: Number(form.roomId), p_date_started: form.dateStarted,
+            });
       if (e) throw plainError(e);
     },
     onSuccess: async () => {
@@ -192,43 +212,62 @@ function AddTenantDialog({ data, onClose, onSaved }: { data: TenantsData; onClos
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
-    const problem = checkAddTenant(form, data.rooms);
+    const problem = mode === 'new' ? checkTenant(form, data.rooms) : checkAddTenant(form, data.rooms);
     if (problem) setError(problem);
     else save.mutate();
   }
 
+  const radio = (value: 'new' | 'registered', title: string) => (
+    <label className="flex flex-1 cursor-pointer items-center gap-2.5 rounded-field bg-soft px-3.5 py-3">
+      <input type="radio" name="add-tenant-kind" checked={mode === value} onChange={() => setMode(value)} className="size-[18px] accent-navy" />
+      <span className="text-[15px] font-bold">{title}</span>
+    </label>
+  );
+  const noOneWaiting = mode === 'registered' && waiting.length === 0;
+
   return (
-    <Modal open onOpenChange={(o) => !o && onClose()} title="Add Tenant" description="Choose a tenant who registered an account, then their room.">
-      {waiting.length === 0 ? (
-        <div className="mt-4 flex flex-col gap-4">
-          <p className="m-0 text-[15px]">No registered tenants are waiting for a room. A new tenant registers first on the Register page, then shows here.</p>
-          <button type="button" className={btn.soft} onClick={onClose}>
-            Close
-          </button>
+    <Modal open onOpenChange={(o) => !o && onClose()} title="Add Tenant" description="Type a new tenant, or choose a tenant who registered an account.">
+      <form onSubmit={onSubmit} noValidate className="mt-4 flex flex-col gap-4">
+        <div role="radiogroup" aria-label="Tenant" className="flex gap-2.5 max-md:flex-col">
+          {radio('new', 'New tenant')}
+          {radio('registered', 'Registered tenant')}
         </div>
-      ) : (
-        <form onSubmit={onSubmit} noValidate className="mt-4 flex flex-col gap-4">
+        {mode === 'new' && (
+          <>
+            <TextField label="Full Name" autoComplete="off" value={form.fullName} onChange={set('fullName')} />
+            <TextField label="Contact #" type="tel" value={form.contactNumber} onChange={set('contactNumber')} />
+          </>
+        )}
+        {mode === 'registered' && !noOneWaiting && (
           <SelectField
             label="Registered Tenant"
             value={form.tenantId}
             onChange={set('tenantId')}
             options={waiting.map((t) => ({ value: String(t.tenant_id), label: `${t.full_name} (${t.username ?? 'no username'})` }))}
           />
-          <div className="grid grid-cols-2 gap-3.5 max-md:grid-cols-1">
-            <SelectField label="Room" value={form.roomId} onChange={set('roomId')} options={choices.map((r) => ({ value: String(r.room_id), label: slotsLabel(r) }))} />
-            <TextField label="Date Started" type="date" value={form.dateStarted} onChange={set('dateStarted')} />
-          </div>
-          <p className="m-0 text-[13px] text-muted">Full rooms do not show in the list.</p>
-          <div className="mt-1 flex gap-2.5">
-            <button type="button" className={cn(btn.soft, 'flex-1')} onClick={onClose}>
-              Cancel
-            </button>
+        )}
+        {noOneWaiting ? (
+          <p className="m-0 text-[15px]">No registered tenants are waiting for a room. A new tenant registers first on the Register page, then shows here.</p>
+        ) : (
+          <>
+            <div className="grid grid-cols-2 gap-3.5 max-md:grid-cols-1">
+              <SelectField label="Room" value={form.roomId} onChange={set('roomId')} options={choices.map((r) => ({ value: String(r.room_id), label: slotsLabel(r) }))} />
+              <TextField label="Date Started" type="date" value={form.dateStarted} onChange={set('dateStarted')} />
+            </div>
+            {mode === 'new' && <p className="m-0 text-[13px] text-muted">A new tenant has no login yet. Open the profile and click Create Login.</p>}
+          </>
+        )}
+        <div className="mt-1 flex gap-2.5">
+          <button type="button" className={cn(btn.soft, 'flex-1')} onClick={onClose}>
+            {noOneWaiting ? 'Close' : 'Cancel'}
+          </button>
+          {!noOneWaiting && (
             <button type="submit" className={cn(btn.primary, 'flex-[2]')} disabled={save.isPending}>
               Save
             </button>
-          </div>
-        </form>
-      )}
+          )}
+        </div>
+      </form>
       <MessageDialog open={!!error} onClose={() => setError('')} tone="bad" title="Invalid Input" message={error} />
     </Modal>
   );
@@ -306,8 +345,102 @@ function TenantFormDialog({ data, editing, onClose, onSaved }: { data: TenantsDa
     </Modal>
   );
 }
+
+// Creates a login for an active tenant record that has none yet (api/admin/accounts, FR-005; back in M28).
+function LoginDialog({ tenant, onClose, onSaved }: { tenant: Tenant; onClose: () => void; onSaved: (m: Message) => void }) {
+  const queryClient = useQueryClient();
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const create = useMutation({
+    mutationFn: async () => {
+      const { data } = await supabase.auth.getSession();
+      const res = await fetch('/api/admin/accounts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session?.access_token ?? ''}` },
+        body: JSON.stringify({ tenantId: tenant.tenant_id, username: username.trim().toLowerCase(), password }),
+      });
+      const body = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(body.error || `Could not create the login (error ${res.status}).`);
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['tenants'] });
+      onSaved({ title: 'Login Created', text: `${tenant.full_name} can now log in as ${username.trim().toLowerCase()}.`, tone: 'ok' });
+    },
+    onError: (e) => setError(errorText(e)),
+  });
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (!USERNAME.test(username.trim().toLowerCase())) setError('Username must be 4 to 30 letters, numbers, dots or underscores, in small letters only.');
+    else if (password.length < MIN_PASSWORD) setError(`Password must have at least ${MIN_PASSWORD} characters.`);
+    else create.mutate();
+  }
+  return (
+    <Modal open onOpenChange={(o) => !o && onClose()} title="Create Login" description={`For ${tenant.full_name}. Give the tenant this username and password.`}>
+      <form onSubmit={onSubmit} noValidate className="mt-4 flex flex-col gap-4">
+        <TextField label="Username" autoCapitalize="none" autoComplete="off" value={username} onChange={(e) => setUsername(e.target.value)} />
+        <PasswordField label="Password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        <div className="mt-1 flex gap-2.5">
+          <button type="button" className={cn(btn.soft, 'flex-1')} onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className={cn(btn.primary, 'flex-[2]')} disabled={create.isPending}>
+            Create Login
+          </button>
+        </div>
+      </form>
+      <MessageDialog open={!!error} onClose={() => setError('')} tone="bad" title="Invalid Input" message={error} />
+    </Modal>
+  );
+}
+
+// Reset Password (FR-028, api/admin/password; back in M28). The owner sets a new password and gives it to the tenant in
+// person, for a tenant with no email. A tenant with an email can also use Forgot Password (M26).
+function ResetPasswordDialog({ tenant, onClose, onSaved }: { tenant: Tenant; onClose: () => void; onSaved: (m: Message) => void }) {
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [error, setError] = useState('');
+  const reset = useMutation({
+    mutationFn: async () => {
+      const { data } = await supabase.auth.getSession();
+      const res = await fetch('/api/admin/password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session?.access_token ?? ''}` },
+        body: JSON.stringify({ tenantId: tenant.tenant_id, password }),
+      });
+      const body = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(body.error || `Could not reset the password (error ${res.status}).`);
+    },
+    onSuccess: () =>
+      onSaved({ title: 'Password Changed', text: `Give ${tenant.full_name} the new password in person. The old password no longer works.`, tone: 'ok' }),
+    onError: (e) => setError(errorText(e)),
+  });
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    const problem = checkNewPassword(password, confirm);
+    if (problem) setError(problem);
+    else reset.mutate();
+  }
+  return (
+    <Modal open onOpenChange={(o) => !o && onClose()} title="Reset Password" description={`For ${tenant.full_name}. Tell the tenant the new password in person.`}>
+      <form onSubmit={onSubmit} noValidate className="mt-4 flex flex-col gap-4">
+        <PasswordField label="New Password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        <PasswordField label="Confirm New Password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+        <div className="mt-1 flex gap-2.5">
+          <button type="button" className={cn(btn.soft, 'flex-1')} onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className={cn(btn.primary, 'flex-[2]')} disabled={reset.isPending}>
+            {reset.isPending ? 'Saving...' : 'Reset Password'}
+          </button>
+        </div>
+      </form>
+      <MessageDialog open={!!error} onClose={() => setError('')} tone="bad" title="Invalid Input" message={error} />
+    </Modal>
+  );
+}
+
 // Assign Manager: picks the one active tenant who enters the utility bills (FR-023), then confirms.
-// Creates a login for a tenant the owner added (api/admin/accounts).
 function ManagerDialog({ data, onClose, onSaved }: { data: TenantsData; onClose: () => void; onSaved: (m: Message) => void }) {
   const queryClient = useQueryClient();
   const candidates = data.tenants.filter((t) => t.status === 'active' && t.user_id && t.room);
@@ -354,7 +487,7 @@ function ManagerDialog({ data, onClose, onSaved }: { data: TenantsData; onClose:
       </form>
       <ConfirmDialog
         open={confirming}
-        title="Make Tenant Manager?"
+        title="Assign Tenant Manager?"
         message={`${chosen?.full_name} becomes the tenant manager.${data.managerId ? ' The current manager loses the role.' : ''}`}
         confirmLabel="Yes, Assign"
         busy={assign.isPending}
@@ -443,7 +576,7 @@ export default function TenantsPage() {
     const text = search.trim();
     if (!text) return;
     const found = d.tenants.filter((t) => t.full_name.toLowerCase().includes(text.toLowerCase()));
-    if (found.length === 0) setMessage({ title: 'No Tenant Found', text: `No tenant's name has "${text}".`, tone: 'bad' });
+    if (found.length === 0) setMessage({ title: 'No Tenant Found', text: `No tenant name has "${text}".`, tone: 'bad' });
     else if (found.length === 1) setDialog({ kind: 'view', tenant: found[0] });
     else setFilter({ kind: 'search', text });
   }
@@ -526,6 +659,26 @@ export default function TenantsPage() {
         <TenantFormDialog
           data={d}
           editing={dialog.tenant}
+          onClose={() => setDialog(null)}
+          onSaved={(m) => {
+            setDialog(null);
+            setMessage(m);
+          }}
+        />
+      )}
+      {dialog?.kind === 'login' && (
+        <LoginDialog
+          tenant={dialog.tenant}
+          onClose={() => setDialog(null)}
+          onSaved={(m) => {
+            setDialog(null);
+            setMessage(m);
+          }}
+        />
+      )}
+      {dialog?.kind === 'password' && (
+        <ResetPasswordDialog
+          tenant={dialog.tenant}
           onClose={() => setDialog(null)}
           onSaved={(m) => {
             setDialog(null);

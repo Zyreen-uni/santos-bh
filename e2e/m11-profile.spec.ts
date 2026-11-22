@@ -152,5 +152,5 @@ test('a new username becomes the login', async ({ page, browser }, info) => {
   await page.getByRole('button', { name: 'Edit Profile' }).click();
   await dialog.getByLabel('Username').fill('maria.reyes');
   await dialog.getByRole('button', { name: 'Save Changes' }).click();
-  await expect(page.getByRole('dialog').filter({ hasText: 'Invalid Input' })).toContainText('Username has already been taken');
+  await expect(page.getByRole('dialog').filter({ hasText: 'Invalid Input' })).toContainText('That username is taken. Choose another one.');
 });

@@ -1,5 +1,165 @@
 [
  {
+  "id": "BE-UT-001",
+  "level": "Unit",
+  "requirement": "FR-005",
+  "module": "M3",
+  "description": "refuses any method but POST with 405",
+  "input": "GET api/admin/accounts.",
+  "expected": "405 \"Use POST\".",
+  "file": "tests/unit/backendAccounts.test.ts"
+ },
+ {
+  "id": "BE-UT-002",
+  "level": "Unit",
+  "requirement": "NFR-003",
+  "module": "M3",
+  "description": "refuses a request with no session with 401",
+  "input": "POST with no token, and with an expired token.",
+  "expected": "401 \"Sign in first\".",
+  "file": "tests/unit/backendAccounts.test.ts"
+ },
+ {
+  "id": "BE-UT-003",
+  "level": "Unit",
+  "requirement": "NFR-003",
+  "module": "M3",
+  "description": "refuses a tenant caller with 403",
+  "input": "POST as a tenant.",
+  "expected": "403 \"Owner only\"; no login made.",
+  "file": "tests/unit/backendAccounts.test.ts"
+ },
+ {
+  "id": "BE-UT-004",
+  "level": "Unit",
+  "requirement": "FR-005",
+  "module": "M3",
+  "description": "refuses a bad username with 400",
+  "input": "Usernames \"ab\", \"Has Space\", 31 letters, empty.",
+  "expected": "400 each; no login made.",
+  "file": "tests/unit/backendAccounts.test.ts"
+ },
+ {
+  "id": "BE-UT-005",
+  "level": "Unit",
+  "requirement": "FR-005",
+  "module": "M3",
+  "description": "refuses a password under 8 characters with 400",
+  "input": "Password \"short\".",
+  "expected": "400 \"Password must have at least 8 characters\".",
+  "file": "tests/unit/backendAccounts.test.ts"
+ },
+ {
+  "id": "BE-UT-006",
+  "level": "Unit",
+  "requirement": "FR-005",
+  "module": "M3",
+  "description": "answers 404 for an unknown tenant",
+  "input": "tenantId 99 (unknown).",
+  "expected": "404 \"Tenant not found\".",
+  "file": "tests/unit/backendAccounts.test.ts"
+ },
+ {
+  "id": "BE-UT-007",
+  "level": "Unit",
+  "requirement": "FR-005",
+  "module": "M3",
+  "description": "answers 409 when the tenant already has a login",
+  "input": "A tenant that already has a login.",
+  "expected": "409 \"Tenant already has a login\".",
+  "file": "tests/unit/backendAccounts.test.ts"
+ },
+ {
+  "id": "BE-UT-008",
+  "level": "Unit",
+  "requirement": "FR-005",
+  "module": "M3",
+  "description": "answers 409 when the username is taken",
+  "input": "Supabase says the email is registered.",
+  "expected": "409 \"That username is taken. Choose another one.\".",
+  "file": "tests/unit/backendAccounts.test.ts"
+ },
+ {
+  "id": "BE-UT-009",
+  "level": "Unit",
+  "requirement": "FR-005",
+  "module": "M28",
+  "description": "creates the login with 201, linked to the tenant record by app_metadata",
+  "input": "A good request as the owner.",
+  "expected": "201; createUser with the login email, email_confirm, a stand-in name and app_metadata.tenant_id.",
+  "file": "tests/unit/backendAccounts.test.ts"
+ },
+ {
+  "id": "BE-UT-010",
+  "level": "Unit",
+  "requirement": "FR-005",
+  "module": "M3",
+  "description": "passes any other Supabase error on as 500 with its message",
+  "input": "Supabase fails for another reason.",
+  "expected": "500 with Supabase's message.",
+  "file": "tests/unit/backendAccounts.test.ts"
+ },
+ {
+  "id": "BE-UT-011",
+  "level": "Unit",
+  "requirement": "FR-028",
+  "module": "M19",
+  "description": "refuses any method but POST with 405",
+  "input": "GET api/admin/password.",
+  "expected": "405.",
+  "file": "tests/unit/adminPassword.test.ts"
+ },
+ {
+  "id": "BE-UT-012",
+  "level": "Unit",
+  "requirement": "NFR-003",
+  "module": "M19",
+  "description": "refuses no session with 401 and a tenant caller with 403",
+  "input": "No token; a tenant's token.",
+  "expected": "401; 403; no password changed.",
+  "file": "tests/unit/adminPassword.test.ts"
+ },
+ {
+  "id": "BE-UT-013",
+  "level": "Unit",
+  "requirement": "FR-028",
+  "module": "M19",
+  "description": "refuses a password under 8 characters, or none, with 400",
+  "input": "Password \"short\", and none.",
+  "expected": "400 \"Password must have at least 8 characters\".",
+  "file": "tests/unit/adminPassword.test.ts"
+ },
+ {
+  "id": "BE-UT-014",
+  "level": "Unit",
+  "requirement": "FR-028",
+  "module": "M19",
+  "description": "answers 404 for an unknown tenant, 409 for a tenant without a login or an inactive one",
+  "input": "Unknown tenant; tenant with no login; inactive tenant.",
+  "expected": "404; 409 \"no login yet\"; 409 \"inactive\".",
+  "file": "tests/unit/adminPassword.test.ts"
+ },
+ {
+  "id": "BE-UT-015",
+  "level": "Unit",
+  "requirement": "FR-028",
+  "module": "M19",
+  "description": "sets the password with 200 and writes one log row with no password text",
+  "input": "A good reset as the owner.",
+  "expected": "200; updateUserById with the password; one auth_password log row without the password.",
+  "file": "tests/unit/adminPassword.test.ts"
+ },
+ {
+  "id": "BE-UT-016",
+  "level": "Unit",
+  "requirement": "FR-028",
+  "module": "M19",
+  "description": "passes a Supabase refusal on as 500 with its reason, and writes no log row",
+  "input": "Supabase refuses the password.",
+  "expected": "500 with the reason; no log row.",
+  "file": "tests/unit/adminPassword.test.ts"
+ },
+ {
   "id": "BE-UT-017",
   "level": "Unit",
   "requirement": "FR-031",
@@ -476,7 +636,7 @@
   "module": "M27",
   "description": "a username or detail taken between the steps is refused at Verify with its message; anything else is a 500",
   "input": "Verify when Auth says the username is taken (422), when the trigger refuses a taken contact, and another database error.",
-  "expected": "409 \"Username has already been taken\"; 409 \"Contact number has already been used\"; 500.",
+  "expected": "409 \"That username is taken. Choose another one.\"; 409 \"Contact number has already been used\"; 500.",
   "file": "tests/unit/backendRegister.test.ts"
  },
  {
@@ -514,9 +674,9 @@
   "level": "Unit",
   "requirement": "FR-036",
   "module": "M26",
-  "description": "tells an active account with no email to ask the owner to add one",
+  "description": "tells an active account with no email to ask the owner to reset the password",
   "input": "Send for an active account with no email.",
-  "expected": "409 \"This account has no email. Ask the owner to add your email, then try again.\"",
+  "expected": "409 \"This account has no email. Ask the owner to reset your password.\"",
   "file": "tests/unit/backendForgot.test.ts"
  },
  {
@@ -548,6 +708,16 @@
   "input": "Reset with the right code.",
   "expected": "200; the password is set; one auth_password history row without the password.",
   "file": "tests/unit/backendForgot.test.ts"
+ },
+ {
+  "id": "BE-UT-072",
+  "level": "Unit",
+  "requirement": "FR-005",
+  "module": "M28",
+  "description": "answers 409 for an inactive tenant and makes no login",
+  "input": "Create Login for an inactive tenant.",
+  "expected": "409 \"This tenant is inactive\"; no login made.",
+  "file": "tests/unit/backendAccounts.test.ts"
  },
  {
   "id": "BE-IT-001",
@@ -3136,7 +3306,7 @@
   "module": "M21",
   "description": "RLS tenants select as the owner: Allowed",
   "input": "The owner reads the tenants table (ben's tenant record).",
-  "expected": "Allowed. A tenant reads and edits only their own record; records come only from sign-up (M27), so nobody inserts one; tenants are marked inactive, never deleted.",
+  "expected": "Allowed. A tenant reads and edits only their own record; records come from sign-up or from the owner typing a new tenant (M28); tenants are marked inactive, never deleted.",
   "file": "tests/db/rls.mjs",
   "matrix": {
    "thing": "tenants",
@@ -3152,7 +3322,7 @@
   "module": "M21",
   "description": "RLS tenants select as the tenant manager: Refused",
   "input": "The tenant manager (Anna) reads the tenants table (ben's tenant record).",
-  "expected": "Refused (an error or 0 rows). A tenant reads and edits only their own record; records come only from sign-up (M27), so nobody inserts one; tenants are marked inactive, never deleted.",
+  "expected": "Refused (an error or 0 rows). A tenant reads and edits only their own record; records come from sign-up or from the owner typing a new tenant (M28); tenants are marked inactive, never deleted.",
   "file": "tests/db/rls.mjs",
   "matrix": {
    "thing": "tenants",
@@ -3168,7 +3338,7 @@
   "module": "M21",
   "description": "RLS tenants select as the tenant (own rows): Allowed",
   "input": "The tenant (Ben, on his own rows) reads the tenants table (ben's tenant record).",
-  "expected": "Allowed. A tenant reads and edits only their own record; records come only from sign-up (M27), so nobody inserts one; tenants are marked inactive, never deleted.",
+  "expected": "Allowed. A tenant reads and edits only their own record; records come from sign-up or from the owner typing a new tenant (M28); tenants are marked inactive, never deleted.",
   "file": "tests/db/rls.mjs",
   "matrix": {
    "thing": "tenants",
@@ -3184,7 +3354,7 @@
   "module": "M21",
   "description": "RLS tenants select as another tenant: Refused",
   "input": "Another tenant (Carl, on Ben's rows) reads the tenants table (ben's tenant record).",
-  "expected": "Refused (an error or 0 rows). A tenant reads and edits only their own record; records come only from sign-up (M27), so nobody inserts one; tenants are marked inactive, never deleted.",
+  "expected": "Refused (an error or 0 rows). A tenant reads and edits only their own record; records come from sign-up or from the owner typing a new tenant (M28); tenants are marked inactive, never deleted.",
   "file": "tests/db/rls.mjs",
   "matrix": {
    "thing": "tenants",
@@ -3200,7 +3370,7 @@
   "module": "M21",
   "description": "RLS tenants select as a signed-out visitor: Refused",
   "input": "A signed-out visitor reads the tenants table (ben's tenant record).",
-  "expected": "Refused (an error or 0 rows). A tenant reads and edits only their own record; records come only from sign-up (M27), so nobody inserts one; tenants are marked inactive, never deleted.",
+  "expected": "Refused (an error or 0 rows). A tenant reads and edits only their own record; records come from sign-up or from the owner typing a new tenant (M28); tenants are marked inactive, never deleted.",
   "file": "tests/db/rls.mjs",
   "matrix": {
    "thing": "tenants",
@@ -3214,15 +3384,15 @@
   "level": "Integration",
   "requirement": "NFR-004",
   "module": "M21",
-  "description": "RLS tenants insert as the owner: Refused",
+  "description": "RLS tenants insert as the owner: Allowed",
   "input": "The owner adds a row to the tenants table (ben's tenant record).",
-  "expected": "Refused (an error or 0 rows). A tenant reads and edits only their own record; records come only from sign-up (M27), so nobody inserts one; tenants are marked inactive, never deleted.",
+  "expected": "Allowed. A tenant reads and edits only their own record; records come from sign-up or from the owner typing a new tenant (M28); tenants are marked inactive, never deleted.",
   "file": "tests/db/rls.mjs",
   "matrix": {
    "thing": "tenants",
    "op": "insert",
    "caller": "owner",
-   "expected": "Refused"
+   "expected": "Allowed"
   }
  },
  {
@@ -3232,7 +3402,7 @@
   "module": "M21",
   "description": "RLS tenants insert as the tenant manager: Refused",
   "input": "The tenant manager (Anna) adds a row to the tenants table (ben's tenant record).",
-  "expected": "Refused (an error or 0 rows). A tenant reads and edits only their own record; records come only from sign-up (M27), so nobody inserts one; tenants are marked inactive, never deleted.",
+  "expected": "Refused (an error or 0 rows). A tenant reads and edits only their own record; records come from sign-up or from the owner typing a new tenant (M28); tenants are marked inactive, never deleted.",
   "file": "tests/db/rls.mjs",
   "matrix": {
    "thing": "tenants",
@@ -3248,7 +3418,7 @@
   "module": "M21",
   "description": "RLS tenants insert as the tenant (own rows): Refused",
   "input": "The tenant (Ben, on his own rows) adds a row to the tenants table (ben's tenant record).",
-  "expected": "Refused (an error or 0 rows). A tenant reads and edits only their own record; records come only from sign-up (M27), so nobody inserts one; tenants are marked inactive, never deleted.",
+  "expected": "Refused (an error or 0 rows). A tenant reads and edits only their own record; records come from sign-up or from the owner typing a new tenant (M28); tenants are marked inactive, never deleted.",
   "file": "tests/db/rls.mjs",
   "matrix": {
    "thing": "tenants",
@@ -3264,7 +3434,7 @@
   "module": "M21",
   "description": "RLS tenants insert as another tenant: Refused",
   "input": "Another tenant (Carl, on Ben's rows) adds a row to the tenants table (ben's tenant record).",
-  "expected": "Refused (an error or 0 rows). A tenant reads and edits only their own record; records come only from sign-up (M27), so nobody inserts one; tenants are marked inactive, never deleted.",
+  "expected": "Refused (an error or 0 rows). A tenant reads and edits only their own record; records come from sign-up or from the owner typing a new tenant (M28); tenants are marked inactive, never deleted.",
   "file": "tests/db/rls.mjs",
   "matrix": {
    "thing": "tenants",
@@ -3280,7 +3450,7 @@
   "module": "M21",
   "description": "RLS tenants insert as a signed-out visitor: Refused",
   "input": "A signed-out visitor adds a row to the tenants table (ben's tenant record).",
-  "expected": "Refused (an error or 0 rows). A tenant reads and edits only their own record; records come only from sign-up (M27), so nobody inserts one; tenants are marked inactive, never deleted.",
+  "expected": "Refused (an error or 0 rows). A tenant reads and edits only their own record; records come from sign-up or from the owner typing a new tenant (M28); tenants are marked inactive, never deleted.",
   "file": "tests/db/rls.mjs",
   "matrix": {
    "thing": "tenants",
@@ -3296,7 +3466,7 @@
   "module": "M21",
   "description": "RLS tenants update as the owner: Allowed",
   "input": "The owner changes the tenants table (ben's tenant record).",
-  "expected": "Allowed. A tenant reads and edits only their own record; records come only from sign-up (M27), so nobody inserts one; tenants are marked inactive, never deleted.",
+  "expected": "Allowed. A tenant reads and edits only their own record; records come from sign-up or from the owner typing a new tenant (M28); tenants are marked inactive, never deleted.",
   "file": "tests/db/rls.mjs",
   "matrix": {
    "thing": "tenants",
@@ -3312,7 +3482,7 @@
   "module": "M21",
   "description": "RLS tenants update as the tenant manager: Refused",
   "input": "The tenant manager (Anna) changes the tenants table (ben's tenant record).",
-  "expected": "Refused (an error or 0 rows). A tenant reads and edits only their own record; records come only from sign-up (M27), so nobody inserts one; tenants are marked inactive, never deleted.",
+  "expected": "Refused (an error or 0 rows). A tenant reads and edits only their own record; records come from sign-up or from the owner typing a new tenant (M28); tenants are marked inactive, never deleted.",
   "file": "tests/db/rls.mjs",
   "matrix": {
    "thing": "tenants",
@@ -3328,7 +3498,7 @@
   "module": "M21",
   "description": "RLS tenants update as the tenant (own rows): Allowed",
   "input": "The tenant (Ben, on his own rows) changes the tenants table (ben's tenant record).",
-  "expected": "Allowed. A tenant reads and edits only their own record; records come only from sign-up (M27), so nobody inserts one; tenants are marked inactive, never deleted.",
+  "expected": "Allowed. A tenant reads and edits only their own record; records come from sign-up or from the owner typing a new tenant (M28); tenants are marked inactive, never deleted.",
   "file": "tests/db/rls.mjs",
   "matrix": {
    "thing": "tenants",
@@ -3344,7 +3514,7 @@
   "module": "M21",
   "description": "RLS tenants update as another tenant: Refused",
   "input": "Another tenant (Carl, on Ben's rows) changes the tenants table (ben's tenant record).",
-  "expected": "Refused (an error or 0 rows). A tenant reads and edits only their own record; records come only from sign-up (M27), so nobody inserts one; tenants are marked inactive, never deleted.",
+  "expected": "Refused (an error or 0 rows). A tenant reads and edits only their own record; records come from sign-up or from the owner typing a new tenant (M28); tenants are marked inactive, never deleted.",
   "file": "tests/db/rls.mjs",
   "matrix": {
    "thing": "tenants",
@@ -3360,7 +3530,7 @@
   "module": "M21",
   "description": "RLS tenants update as a signed-out visitor: Refused",
   "input": "A signed-out visitor changes the tenants table (ben's tenant record).",
-  "expected": "Refused (an error or 0 rows). A tenant reads and edits only their own record; records come only from sign-up (M27), so nobody inserts one; tenants are marked inactive, never deleted.",
+  "expected": "Refused (an error or 0 rows). A tenant reads and edits only their own record; records come from sign-up or from the owner typing a new tenant (M28); tenants are marked inactive, never deleted.",
   "file": "tests/db/rls.mjs",
   "matrix": {
    "thing": "tenants",
@@ -3376,7 +3546,7 @@
   "module": "M21",
   "description": "RLS tenants delete as the owner: Refused",
   "input": "The owner deletes the tenants table (ben's tenant record).",
-  "expected": "Refused (an error or 0 rows). A tenant reads and edits only their own record; records come only from sign-up (M27), so nobody inserts one; tenants are marked inactive, never deleted.",
+  "expected": "Refused (an error or 0 rows). A tenant reads and edits only their own record; records come from sign-up or from the owner typing a new tenant (M28); tenants are marked inactive, never deleted.",
   "file": "tests/db/rls.mjs",
   "matrix": {
    "thing": "tenants",
@@ -3392,7 +3562,7 @@
   "module": "M21",
   "description": "RLS tenants delete as the tenant manager: Refused",
   "input": "The tenant manager (Anna) deletes the tenants table (ben's tenant record).",
-  "expected": "Refused (an error or 0 rows). A tenant reads and edits only their own record; records come only from sign-up (M27), so nobody inserts one; tenants are marked inactive, never deleted.",
+  "expected": "Refused (an error or 0 rows). A tenant reads and edits only their own record; records come from sign-up or from the owner typing a new tenant (M28); tenants are marked inactive, never deleted.",
   "file": "tests/db/rls.mjs",
   "matrix": {
    "thing": "tenants",
@@ -3408,7 +3578,7 @@
   "module": "M21",
   "description": "RLS tenants delete as the tenant (own rows): Refused",
   "input": "The tenant (Ben, on his own rows) deletes the tenants table (ben's tenant record).",
-  "expected": "Refused (an error or 0 rows). A tenant reads and edits only their own record; records come only from sign-up (M27), so nobody inserts one; tenants are marked inactive, never deleted.",
+  "expected": "Refused (an error or 0 rows). A tenant reads and edits only their own record; records come from sign-up or from the owner typing a new tenant (M28); tenants are marked inactive, never deleted.",
   "file": "tests/db/rls.mjs",
   "matrix": {
    "thing": "tenants",
@@ -3424,7 +3594,7 @@
   "module": "M21",
   "description": "RLS tenants delete as another tenant: Refused",
   "input": "Another tenant (Carl, on Ben's rows) deletes the tenants table (ben's tenant record).",
-  "expected": "Refused (an error or 0 rows). A tenant reads and edits only their own record; records come only from sign-up (M27), so nobody inserts one; tenants are marked inactive, never deleted.",
+  "expected": "Refused (an error or 0 rows). A tenant reads and edits only their own record; records come from sign-up or from the owner typing a new tenant (M28); tenants are marked inactive, never deleted.",
   "file": "tests/db/rls.mjs",
   "matrix": {
    "thing": "tenants",
@@ -3440,7 +3610,7 @@
   "module": "M21",
   "description": "RLS tenants delete as a signed-out visitor: Refused",
   "input": "A signed-out visitor deletes the tenants table (ben's tenant record).",
-  "expected": "Refused (an error or 0 rows). A tenant reads and edits only their own record; records come only from sign-up (M27), so nobody inserts one; tenants are marked inactive, never deleted.",
+  "expected": "Refused (an error or 0 rows). A tenant reads and edits only their own record; records come from sign-up or from the owner typing a new tenant (M28); tenants are marked inactive, never deleted.",
   "file": "tests/db/rls.mjs",
   "matrix": {
    "thing": "tenants",
@@ -9010,6 +9180,26 @@
   "file": "tests/db/rls.mjs"
  },
  {
+  "id": "BE-IT-656",
+  "level": "Integration",
+  "requirement": "FR-005",
+  "module": "M3",
+  "description": "api/admin/accounts creates a login that is linked to the tenant record and can sign in; an inactive tenant is refused",
+  "input": "As the owner, POST { tenantId: <new tenant>, username: it.fe, password } to api/admin/accounts.",
+  "expected": "201; auth has it.fe@santosbh.local; the tenant record has the login; it.fe signs in; a tenant caller gets 403; the same username again gets 409 \"That username is taken. Choose another one.\"; an inactive record gets 409.",
+  "file": "tests/db/api.mjs"
+ },
+ {
+  "id": "BE-IT-657",
+  "level": "Integration",
+  "requirement": "FR-028",
+  "module": "M19",
+  "description": "api/admin/password resets a tenant password: the new one signs in, the old one does not, one log row without the password",
+  "input": "As the owner, POST { tenantId: <it.ben>, password: <a new password> } to api/admin/password.",
+  "expected": "200; it.ben signs in with the new password and not with the old one; one auth_password log row that does not contain the password; a tenant caller gets 403.",
+  "file": "tests/db/api.mjs"
+ },
+ {
   "id": "BE-IT-658",
   "level": "Integration",
   "requirement": "FR-031",
@@ -9134,9 +9324,9 @@
   "level": "Integration",
   "requirement": "FR-031",
   "module": "M24",
-  "description": "change_username refuses a taken username with \"Username has already been taken\"",
+  "description": "change_username refuses a taken username with \"That username is taken. Choose another one.\"",
   "input": "As the service role, change_username(Ben, \"carl\"); then as Ben himself.",
-  "expected": "The service role gets \"Username has already been taken\" (23505); Ben may not call it at all.",
+  "expected": "The service role gets \"That username is taken. Choose another one.\" (23505); Ben may not call it at all.",
   "file": "tests/db/backend.mjs"
  },
  {
@@ -9206,7 +9396,7 @@
   "module": "M25",
   "description": "api/account/register refuses an empty box, capital letters, a taken username, a used email and a second code within 60 seconds",
   "input": "POST step \"send\" with no email; with username It.Joy; with username it.ben; with the email it.nina already has; then a good form twice in a row.",
-  "expected": "400 \"Please fill in every box\"; 400 \"Username must use small letters only.\"; 409 \"Username has already been taken\"; 409 \"Email has already been used\"; 200 then 429 with the seconds to wait, and only one email.",
+  "expected": "400 \"Please fill in every box\"; 400 \"Username must use small letters only.\"; 409 \"That username is taken. Choose another one.\"; 409 \"Email has already been used\"; 200 then 429 with the seconds to wait, and only one email.",
   "file": "tests/db/api.mjs"
  },
  {
@@ -9226,7 +9416,7 @@
   "module": "M25",
   "description": "api/account/register refuses at Verify a username or an email that someone took after the code was sent",
   "input": "Send a code for it.kim; then an account it.kim is made; verify with the right code. Send a code for it.lee (it.lee@example.test); then it.ben gets that email; verify with the right code.",
-  "expected": "409 \"Username has already been taken\" and 409 \"Email has already been used\"; still only one it.kim login and no it.lee login.",
+  "expected": "409 \"That username is taken. Choose another one.\" and 409 \"Email has already been used\"; still only one it.kim login and no it.lee login.",
   "file": "tests/db/api.mjs"
  },
  {
@@ -9276,7 +9466,7 @@
   "module": "M26",
   "description": "api/account/forgot gives the same answer for an unknown or inactive account and sends nothing; an account with no email is told to ask the owner",
   "input": "POST step \"send\" for nobody.here; for it.carl after the owner marks it inactive; for it.joy with no email.",
-  "expected": "nobody.here and inactive it.carl: 200 with the same message and no email sent; it.joy: 409 \"This account has no email. Ask the owner to add your email, then try again.\"",
+  "expected": "nobody.here and inactive it.carl: 200 with the same message and no email sent; it.joy: 409 \"This account has no email. Ask the owner to reset your password.\"",
   "file": "tests/db/api.mjs"
  },
  {
@@ -9293,10 +9483,10 @@
   "id": "BE-IT-686",
   "level": "Integration",
   "requirement": "FR-037",
-  "module": "M27",
-  "description": "the owner cannot type a new tenant record or call the old add_tenant; tenant records come from sign-up",
-  "input": "As the owner: insert into tenants; call add_tenant. As the server: the sign-up trigger makes a record for a new login.",
-  "expected": "The insert is refused by row level security; add_tenant no longer exists; the new login gets its tenant record.",
+  "module": "M28",
+  "description": "the owner adds a typed-in tenant with add_tenant (no login yet); a tenant cannot; sign-up still makes records",
+  "input": "As the owner: add_tenant(Typed In, 0917 000 9999, room 203, 2026-10-19). As a tenant: insert into tenants and call add_tenant. As the server: the sign-up trigger makes a record for a new login.",
+  "expected": "The owner gets a new active record with no login and a room 203 stay; once 203 is full add_tenant saves nothing; the tenant is refused both ways; the new login gets its tenant record.",
   "file": "tests/db/backend.mjs"
  },
  {

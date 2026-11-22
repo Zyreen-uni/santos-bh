@@ -74,7 +74,7 @@ test('create a draft, publish it with Edit, then delete it with the confirm', as
   await post(page, info, title).getByRole('button', { name: `Edit ${title}` }).click();
   await expect(page.getByRole('dialog').getByRole('heading', { name: 'Edit Announcement' })).toBeVisible();
   await page.getByRole('dialog').getByRole('radio', { name: 'Published' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Save Changes' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('dialog').filter({ hasText: 'Changes Saved' })).toBeVisible();
   await page.getByRole('button', { name: 'OK' }).click();
   await expect(post(page, info, title)).toContainText('Published');

@@ -145,7 +145,7 @@ export function checkRecord(form: RecordForm, bill: Bill | undefined, today: str
   if (!bill) return 'Choose a bill that is not paid yet.';
   const amount = Number(form.amount.replace(/,/g, ''));
   if (!/^\d+(\.\d{1,2})?$/.test(form.amount.replace(/,/g, '').trim()) || amount <= 0) return 'Enter an amount greater than 0, such as 1,830.';
-  if (amount > balance(bill)) return `The balance of this bill is ${'₱' + balance(bill).toLocaleString('en-PH')}. Enter that amount or less.`;
+  if (amount > balance(bill)) return `The amount is more than the balance of this bill (${'₱' + balance(bill).toLocaleString('en-PH')}). Enter that amount or less.`;
   if (form.paymentDate > today) return 'The payment date cannot be in the future.';
   if (form.method === 'gcash' && (!form.referenceNo.trim() || !form.hasProof)) return 'A GCash payment needs the reference # and the screenshot.';
   return null;

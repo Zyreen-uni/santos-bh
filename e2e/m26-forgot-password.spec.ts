@@ -45,7 +45,7 @@ test('a tenant resets the password with the emailed code; the new password works
   await screen(page, info, 'M26', 'forgot-step-1');
   await page.getByLabel('Username or Email', { exact: true }).fill('maria.reyes');
   await page.getByRole('button', { name: 'Send Code' }).click();
-  await expect(page.getByText('If the account has an email, we sent a code to m***@gmail.com. It works for 10 minutes.')).toBeVisible();
+  await expect(page.getByText('If the account has an email, a code was sent to m***@gmail.com. It works for 10 minutes.')).toBeVisible();
   await screen(page, info, 'M26', 'forgot-step-2');
 
   const code = await emailCode(email);
@@ -74,12 +74,12 @@ test('an unknown username gets the same answer and no email; an account with no 
   await page.goto('/forgot-password');
   await page.getByLabel('Username or Email', { exact: true }).fill('nobody.here');
   await page.getByRole('button', { name: 'Send Code' }).click();
-  await expect(page.getByText('If the account has an email, we sent a code to it. It works for 10 minutes.')).toBeVisible();
+  await expect(page.getByText('If the account has an email, a code was sent to it. It works for 10 minutes.')).toBeVisible();
 
   await page.goto('/forgot-password');
   await page.getByLabel('Username or Email', { exact: true }).fill('luis.cruz');
   await page.getByRole('button', { name: 'Send Code' }).click();
-  await expect(page.getByRole('dialog')).toContainText('This account has no email. Ask the owner to add your email, then try again.');
+  await expect(page.getByRole('dialog')).toContainText('This account has no email. Ask the owner to reset your password.');
 });
 
 test('Back to Login leaves Forgot Password; the owner resets by the email in Settings, logged without the password', async ({ page, browser }, info) => {

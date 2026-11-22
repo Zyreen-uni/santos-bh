@@ -15,7 +15,7 @@ beforeEach(() => {
     profiles: [{ id: 'maria-uid', username: 'maria.reyes', status: 'active' }, { id: 'gone-uid', username: 'gone.tenant', status: 'inactive' }],
   };
   state.rpc = (name, args) => (name === 'change_username' && args.p_username === 'carla.diaz'
-    ? { error: { message: 'Username has already been taken', code: '23505' } }
+    ? { error: { message: 'That username is taken. Choose another one.', code: '23505' } }
     : { error: null });
 });
 
@@ -42,13 +42,13 @@ describe('api/account/username', () => {
   });
 
   it('BE-UT-021 answers 409 when the username is taken, and changes nothing else', async () => {
-    expect(await call(handler, { token: 'maria', body: { username: 'carla.diaz' } })).toMatchObject({ status: 409, body: { error: 'Username has already been taken' } });
+    expect(await call(handler, { token: 'maria', body: { username: 'carla.diaz' } })).toMatchObject({ status: 409, body: { error: 'That username is taken. Choose another one.' } });
     expect(state.calls.filter((c) => c.startsWith('updateUserById'))).toEqual([]);
   });
 
   it('BE-UT-022 puts the old username back when the login email update fails', async () => {
     state.updateUser = () => ({ error: { message: 'A user with this email address has already been registered', status: 422 } });
-    expect(await call(handler, { token: 'maria', body: { username: 'maria.r' } })).toMatchObject({ status: 409, body: { error: 'Username has already been taken' } });
+    expect(await call(handler, { token: 'maria', body: { username: 'maria.r' } })).toMatchObject({ status: 409, body: { error: 'That username is taken. Choose another one.' } });
     expect(state.calls).toEqual([
       'rpc change_username {"p_user_id":"maria-uid","p_username":"maria.r"}',
       'updateUserById maria-uid {"email":"maria.r@santosbh.local","email_confirm":true}',

@@ -161,3 +161,18 @@ test('a tenant who is not the manager sees "For the Tenant Manager Only", then t
   expect((await res.json()).message).toMatch(/Only the owner or the tenant manager/);
   await screen(page, info, 'M5', 'read-only');
 });
+
+// M28 (TC-OUB-07, TC-MUB-15): Back shows at every width, laptop too, and opens the dashboard.
+test('Back on Utility Billing opens the Admin Dashboard for the owner, at every width', async ({ page }) => {
+  await openAsOwner(page);
+  await expect(page.getByRole('button', { name: 'Back', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page).toHaveURL(/\/admin$/);
+});
+
+test('Back on Utility Billing opens the Tenant Dashboard for the manager, at every width', async ({ page }) => {
+  await openAsManager(page);
+  await expect(page.getByRole('button', { name: 'Back', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page).toHaveURL(/\/tenant$/);
+});

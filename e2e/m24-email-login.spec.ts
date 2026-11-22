@@ -3,7 +3,7 @@ import { expect, test } from './fixtures';
 import { expectNoHorizontalScroll, login, passwordFor, screen } from './helpers';
 
 // M24 Login with username or email (FR-034, QA 2026-11-20). One account per email; a taken username reads
-// "Username has already been taken" (also checked in m01 and m11).
+// "That username is taken. Choose another one." (also checked in m01 and m11).
 
 async function tryLogin(page: Page, who: string, password: string) {
   await page.goto('/login');

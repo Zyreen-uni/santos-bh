@@ -40,7 +40,7 @@ describe('api/account/forgot', () => {
 
   it('BE-UT-066 emails a code to the account email for the account, and says where, partly hidden', async () => {
     expect(await call(handler, { body: { step: 'send', who: 'maria.reyes' } })).toEqual({
-      status: 200, body: { message: 'If the account has an email, we sent a code to m***@gmail.com. It works for 10 minutes.' },
+      status: 200, body: { message: 'If the account has an email, a code was sent to m***@gmail.com. It works for 10 minutes.' },
     });
     expect(sent).toEqual([{ to: 'maria.reyes@gmail.com', purpose: 'reset', code: expect.stringMatching(/^\d{6}$/) }]);
     expect(state.calls.find((c) => c.startsWith('rpc otp_issue'))).toContain('"p_user_id":"maria-uid"');
@@ -54,10 +54,10 @@ describe('api/account/forgot', () => {
     expect(sent).toEqual([]);
   });
 
-  it('BE-UT-068 tells an active account with no email to ask the owner to add one', async () => {
+  it('BE-UT-068 tells an active account with no email to ask the owner to reset the password', async () => {
     target = { ...MARIA, email: null };
     expect(await call(handler, { body: { step: 'send', who: 'maria.reyes' } })).toEqual({ status: 409, body: { error: NO_EMAIL } });
-    expect(NO_EMAIL).toBe('This account has no email. Ask the owner to add your email, then try again.');
+    expect(NO_EMAIL).toBe('This account has no email. Ask the owner to reset your password.');
   });
 
   it('BE-UT-069 answers 429 with the seconds to wait when a code was sent under 60 seconds ago', async () => {

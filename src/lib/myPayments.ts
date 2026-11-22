@@ -87,10 +87,13 @@ export interface ProofForm {
   referenceNo: string;
 }
 
+// The screenshot types Submit GCash Proof takes (TC-MPAY-05, 06).
+export const PROOF_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
 // Submit GCash Proof: the screenshot (an image), an amount above 0 and up to the balance, and the reference #.
 export function checkProof(form: ProofForm, file: File | null, bill: Bill): string | null {
   if (!file) return 'Attach the screenshot of your GCash payment.';
-  if (!file.type.startsWith('image/')) return 'The screenshot must be an image, such as a JPG or PNG.';
+  if (!PROOF_TYPES.includes(file.type)) return 'JPG, PNG or WebP only. Attach a screenshot of your GCash payment.';
   const clean = form.amount.replace(/,/g, '').trim();
   if (!/^\d+(\.\d{1,2})?$/.test(clean) || Number(clean) <= 0) return 'Enter the amount you sent, such as 1,830.';
   if (Number(clean) > balance(bill)) return `Your balance is ${'₱' + balance(bill).toLocaleString('en-PH')}. Enter that amount or less.`;

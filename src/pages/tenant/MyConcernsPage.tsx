@@ -50,7 +50,12 @@ function SubmitConcern({ onClose, onDone }: { onClose: () => void; onDone: (m: M
   return (
     <Modal open onOpenChange={(o) => !o && onClose()} title="Submit Concern" description="Tell the owner what needs fixing. You can follow the reply here.">
       <form onSubmit={onSubmit} noValidate className="mt-4 flex flex-col gap-4">
-        <TextField label="Subject" maxLength={MAX_SUBJECT} value={subject} onChange={(e) => setSubject(e.target.value)} />
+        <div className="flex flex-col gap-1.5">
+          <TextField label="Subject" maxLength={MAX_SUBJECT} value={subject} onChange={(e) => setSubject(e.target.value.slice(0, MAX_SUBJECT))} />
+          <span aria-live="polite" className={cn('text-[13px]', subject.length >= MAX_SUBJECT ? 'font-semibold text-bad' : 'text-muted')}>
+            {subject.length >= MAX_SUBJECT ? `The subject stops at ${MAX_SUBJECT} characters.` : `${subject.length}/${MAX_SUBJECT} characters`}
+          </span>
+        </div>
         <div className="flex flex-col gap-2">
           <label htmlFor="concern-details" className="text-sm font-semibold text-label">
             Details

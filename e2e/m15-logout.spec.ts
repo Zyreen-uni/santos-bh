@@ -10,6 +10,7 @@ async function askToLogOut(page: Page, info: TestInfo) {
   await openMenu(page, info);
   await page.getByRole('button', { name: 'Logout' }).click();
   await expect(confirm(page)).toContainText('You will need your username and password to log back in.');
+  await expect(confirm(page).getByRole('heading', { name: 'Logout?' })).toBeVisible(); // TC-OUT-04
 }
 
 test('Cancel keeps the session and the page', async ({ page }, info) => {
@@ -29,7 +30,7 @@ test('Log Out ends the session: Login says "Logged Out Successfully", and back d
   await page.goto('/tenant/payments');
   await expect(page.getByRole('heading', { name: 'My Payments', level: 1 })).toBeVisible();
   await askToLogOut(page, info);
-  await confirm(page).getByRole('button', { name: 'Log Out' }).click();
+  await confirm(page).getByRole('button', { name: 'Logout' }).click();
 
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole('status').filter({ hasText: 'Logged Out Successfully' })).toBeVisible();
@@ -56,6 +57,6 @@ test('the Logout tile on the phone dashboard asks first too', async ({ page }) =
   await confirm(page).getByRole('button', { name: 'Cancel' }).click();
   await expect(page).toHaveURL(/\/tenant$/);
   await page.getByRole('button', { name: /^Logout/ }).click();
-  await confirm(page).getByRole('button', { name: 'Log Out' }).click();
+  await confirm(page).getByRole('button', { name: 'Logout' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Logged Out Successfully' })).toBeVisible();
 });

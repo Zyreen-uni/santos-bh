@@ -37,9 +37,9 @@ export function LogoutConfirm({ open, onCancel }: { open: boolean; onCancel: () 
       <ConfirmDialog
         open={open}
         icon={<LogOut size={26} aria-hidden />}
-        title="Are you sure you want to log out?"
-        message="You will need your username and password to log back in."
-        confirmLabel="Log Out"
+        title="Logout?"
+        message="Are you sure you want to log out? You will need your username and password to log back in."
+        confirmLabel="Logout"
         busy={busy}
         onCancel={onCancel}
         onConfirm={async () => {

@@ -62,7 +62,7 @@ export interface ProfileForm {
 export function checkProfile(f: ProfileForm, photo?: File | null): string | null {
   if (!f.fullName.trim() || !f.username.trim() || !f.contactNumber.trim()) return 'Please fill in your full name, username and contact number.';
   if (f.fullName.trim().length > 100) return 'The full name is too long.';
-  if (!/^[a-z0-9._]{4,30}$/.test(f.username.trim().toLowerCase())) return 'Username must be 4 to 30 lowercase letters, numbers, dots or underscores.';
+  if (!/^[a-z0-9._]{4,30}$/.test(f.username.trim().toLowerCase())) return 'Username must be 4 to 30 letters, numbers, dots or underscores, in small letters only.';
   if (!/^[0-9 +()-]{7,20}$/.test(f.contactNumber.trim())) return 'Enter a valid contact number, such as 0917 123 4567.';
   if (f.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) return 'Enter a valid email or leave it empty.';
   if (photo && !photo.type.startsWith('image/')) return 'The photo must be an image, such as a JPG or PNG.';

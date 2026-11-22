@@ -11,7 +11,7 @@ import { CHECK_TEXT, CODE, hashCode, maskEmail, newCode, type CheckResult } from
 import { sendCode } from '../../lib/mail.js';
 import { HttpError, type ApiRequest, type ApiResponse } from '../../lib/http.js';
 
-export const USERNAME_TAKEN = 'Username has already been taken';
+export const USERNAME_TAKEN = 'That username is taken. Choose another one.';
 export const EMAIL_USED = 'Email has already been used';
 // M27: no two active tenants share a full name, an email or a contact number.
 export const TAKEN_TEXT: Record<string, string> = {

@@ -66,8 +66,7 @@ These win over anything older in the paper or the reference files.
 - Saving the utility bills again recomputes the shares of that month's `in_split` bills, using the snapshot count,
   never current occupancy. A bill with any verified payment or a pending payment never changes. If a recompute skips
   a bill for that reason, Utility Billing says so ("Room 101: 1 bill already paid, not changed").
-- (Replaced on 2026-11-21 by M26 and M27: tenants reset a forgotten password with an email code; the owner no longer
-  resets passwords.) The owner resets a tenant's password from the tenant's profile. Logins use `<username>@santosbh.local`, so a reset
+- (M26 added the email code for tenants with an email; M27 removed the owner's reset and M28 brought it back.) The owner resets a tenant's password from the tenant's profile. Logins use `<username>@santosbh.local`, so a reset
   email cannot arrive. The owner gives the new password to the tenant in person.
 - A tenant changes their own password in My Profile, after typing the current password.
 - To confirm with Mr. Santos (build the default above, note it in docs/NOTES.md): full rent for a tenant who joins
@@ -81,8 +80,18 @@ These win over anything older in the paper or the reference files.
 - 2026-11-21 (human, after first keeping the QA list to the Excel): the app changes are wanted too.
 - Register: every box is required, email too (the code goes there). A username with capital letters is refused
   ("Username must use small letters only."), not changed quietly.
-- Add Tenant picks a tenant who already registered (an account with no room yet) and gives them a room. The owner no
-  longer types a new tenant or makes logins: Create Login and Reset Password leave Manage Tenants. A tenant who forgets
-  the password uses Forgot Password (M26).
+- Add Tenant picks a tenant who already registered (an account with no room yet) and gives them a room. (M28 later brings back typing a
+  new tenant too, see below.) A tenant who forgets the password uses Forgot Password (M26).
+- 2026-11-21 (human, M28): nothing is removed from the QA test cases, and every case must pass on the system, so
+  Create Login and Reset Password come back on the owner's tenant profile (not the Manage Tenants list). Create Login
+  shows only for an active record with no login (an older record; the sample data has Fe Ramos). Reset Password shows
+  for an active tenant with a login, for one who has no email for Forgot Password.
+- 2026-11-22 (human, M28, QA file "TestCase 1 - revised.xlsx" is the spec): Add Tenant works both ways: the owner
+  types a new tenant (Full Name, Contact #, Room, Date Started; no login yet, Create Login on the profile) or picks a
+  registered tenant. The app uses the QA wording: "Logout?" with a "Logout" button, "Assign Tenant Manager?", "That
+  username is taken. Choose another one.", "The amount is more than the balance of this bill", "JPG, PNG or WebP only",
+  "No tenant name has ...", "Save" on Edit Announcement, "Remove Photo". Payments search tenant names and receipt #s,
+  rows have Receipt and Download, and "Download all for <month>". Full rooms show "(full)" and are refused. Back shows
+  on the tenant profile and on Utility Billing at every width. The Subject of a concern stops at 150 with a message.
 - No two active tenants may share a full name, an email or a contact number. An inactive tenant's details may be used
   again.

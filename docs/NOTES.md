@@ -1,7 +1,7 @@
 # Notes
 
-Current module: none (M24 to M27 done 2026-11-21; deploy steps in docs/NEEDS_HUMAN.md). docs/NEEDS_HUMAN.md still holds the older deploy steps.
-Last green test count: 1249 (245 unit, 650 db, 354 e2e incl. 3 seed steps)
+Current module: none (M28 done). Deploy steps for M24 to M28 in docs/NEEDS_HUMAN.md.
+Last green test count: 1292 (265 unit, 652 db, 375 e2e)
 Open problems: none (the red verify of 2026-10-29 is fixed, see "M21 status")
 
 ## Local setup facts (read after a context reset)
@@ -439,3 +439,16 @@ Open problems: none (the red verify of 2026-10-29 is fixed, see "M21 status")
   adding Ben's email and Ben using Forgot Password; the old owner API answers 404.
 - M27 done 2026-11-21: Add Tenant picks a registered account, owner login tools removed, unique full name / email /
   contact number among active tenants. 245 unit, 650 db, 354 e2e. Review PASS (second round: two stale comments).
+
+## M28 plan (2026-11-21, human: keep every QA test case, all must pass on the system)
+- Bring back api/admin/accounts.ts and api/admin/password.ts (from 1fdd21f) and the two profile dialogs. Create Login
+  only for an active record with no login; Reset Password for an active tenant with a login. Add Tenant works both ways (type a new
+  tenant via add_tenant, or pick a registered one). QA wording items listed in docs/decisions.md 2026-11-22.
+- Create Login gives the short-lived empty sign-up record a stand-in name ("New login for tenant <id>"): the real
+  name would hit tenants_full_name_unique before the link trigger removes that record. Inactive records refused.
+- Seed: Fe Ramos, active, no login, no room. Not in the 27 (counts are by room).
+- Tests back: BE-UT-001 to 016 (+072 inactive), BE-IT-656/657; e2e m03 Create Login for Fe, m19 owner reset (Ed),
+  tenant gets 403 from both owner APIs.
+- M28 done 2026-11-22: Create Login / Reset Password back on the profile, Add Tenant both ways, the QA fails of the
+  deployed-app results file fixed (wording, payments search/receipt/download, Back buttons, subject limit). 265 unit,
+  652 db, 375 e2e. Review PASS (second round: docs, two e2e tests).

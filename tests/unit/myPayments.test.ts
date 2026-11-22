@@ -38,7 +38,12 @@ describe('checkProof (Submit GCash Proof)', () => {
 
   it('needs an image screenshot', () => {
     expect(checkProof({ amount: '1830', referenceNo: '1023456789' }, null, b)).toMatch(/Attach the screenshot/);
-    expect(checkProof({ amount: '1830', referenceNo: '1023456789' }, new File(['x'], 'a.pdf', { type: 'application/pdf' }), b)).toMatch(/must be an image/);
+    expect(checkProof({ amount: '1830', referenceNo: '1023456789' }, new File(['x'], 'a.pdf', { type: 'application/pdf' }), b)).toMatch(/JPG, PNG or WebP only/);
+  });
+
+  it('takes JPG, PNG and WebP screenshots only (TC-MPAY-05, 06)', () => {
+    for (const type of ['image/jpeg', 'image/png', 'image/webp']) expect(checkProof({ amount: '1830', referenceNo: '1023456789' }, new File(['x'], 'a', { type }), b)).toBeNull();
+    for (const type of ['text/plain', 'image/gif', 'application/pdf']) expect(checkProof({ amount: '1830', referenceNo: '1023456789' }, new File(['x'], 'a', { type }), b)).toBe('JPG, PNG or WebP only. Attach a screenshot of your GCash payment.');
   });
 
   it('refuses 0, more than the balance, and a bad reference #', () => {

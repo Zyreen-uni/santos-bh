@@ -99,8 +99,16 @@ export function openRooms(rooms: Room[], current?: Room | null) {
     .sort((a, b) => b.capacity - b.occupants.length - (a.capacity - a.occupants.length) || a.room_number.localeCompare(b.room_number));
 }
 
+// Every active room for Add Tenant, most free beds first; a full room is refused on Save (TC-TEN-07).
+export function activeRooms(rooms: Room[]) {
+  return rooms
+    .filter((r) => r.status !== 'inactive')
+    .sort((a, b) => b.capacity - b.occupants.length - (a.capacity - a.occupants.length) || a.room_number.localeCompare(b.room_number));
+}
+
 export function slotsLabel(room: Room) {
   const left = room.capacity - room.occupants.length;
+  if (left <= 0) return `${room.room_number} (full)`;
   return `${room.room_number} (${left} ${left === 1 ? 'slot' : 'slots'} left)`;
 }
 

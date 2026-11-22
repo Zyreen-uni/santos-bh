@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
@@ -50,7 +50,7 @@ describe('Logout', () => {
   it('asks first, and Cancel keeps the session and the page', async () => {
     renderApp();
     await userEvent.click(screen.getByRole('button', { name: 'Logout' }));
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', { name: 'Logout?' });
     expect(dialog).toHaveTextContent('Are you sure you want to log out?');
     expect(dialog).toHaveTextContent('You will need your username and password to log back in.');
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -58,10 +58,10 @@ describe('Logout', () => {
     expect(screen.getByRole('heading', { name: 'Rooms' })).toBeInTheDocument();
   });
 
-  it('Log Out signs out and opens Login with "Logged Out Successfully"', async () => {
+  it('Logout signs out and opens Login with "Logged Out Successfully"', async () => {
     renderApp();
     await userEvent.click(screen.getByRole('button', { name: 'Logout' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Log Out' }));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Logout?' })).getByRole('button', { name: 'Logout' }));
     expect(signOut).toHaveBeenCalledOnce();
     expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Logged Out Successfully');
@@ -71,7 +71,7 @@ describe('Logout', () => {
     signOut.mockRejectedValueOnce(new Error('Network error.'));
     renderApp();
     await userEvent.click(screen.getByRole('button', { name: 'Logout' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Log Out' }));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Logout?' })).getByRole('button', { name: 'Logout' }));
     const problem = await screen.findByRole('dialog', { name: 'Could Not Log Out' });
     expect(problem).toHaveTextContent('You are still logged in. Network error.');
     await userEvent.click(screen.getByRole('button', { name: 'OK' }));
@@ -79,7 +79,7 @@ describe('Logout', () => {
     expect(sessionStorage.getItem('santos-logged-out')).toBeNull();
     // The popup works again.
     await userEvent.click(screen.getByRole('button', { name: 'Logout' }));
-    expect(await screen.findByRole('button', { name: 'Log Out' })).toBeEnabled();
+    expect(within(await screen.findByRole('dialog', { name: 'Logout?' })).getByRole('button', { name: 'Logout' })).toBeEnabled();
   });
 
   it('Login without a logout shows no note', () => {

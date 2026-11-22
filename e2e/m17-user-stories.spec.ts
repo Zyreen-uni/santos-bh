@@ -16,7 +16,7 @@ async function go(page: Page, info: TestInfo, label: string, heading: string | R
 async function logOut(page: Page, info: TestInfo) {
   await openMenu(page, info);
   await page.getByRole('button', { name: 'Logout' }).filter({ visible: true }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Log Out' }).click();
+  await page.getByRole('dialog', { name: 'Logout?' }).getByRole('button', { name: 'Logout' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Logged Out Successfully' })).toBeVisible();
 }
 

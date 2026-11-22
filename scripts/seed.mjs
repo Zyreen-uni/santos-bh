@@ -200,6 +200,10 @@ for (const [, username, , room, started, ended] of INACTIVE) {
 }
 await as(owner.uid, 'insert into public.tenant_manager (tenant_id) values ($1)', [ids['maria.reyes'].tenantId]);
 
+// M28: one older tenant record with no login and no room yet (written down before Register needed an email code), so
+// the owner's Create Login on the tenant profile has someone to show for.
+await db.query(`insert into public.tenants (full_name, contact_number, created_at) values ('Fe Ramos', '0920 444 5566', '2026-10-05 09:00${PH}')`);
+
 // ---------------------------------------------------------------- October utility bills, saved by Maria on Oct 15
 console.log('Saving the October utility bills...');
 const billRooms = [];

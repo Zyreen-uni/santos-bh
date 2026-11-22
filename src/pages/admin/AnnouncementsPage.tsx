@@ -102,7 +102,7 @@ function AnnouncementForm({ editing, onClose, onDone }: { editing?: Announcement
             Cancel
           </button>
           <button type="submit" className={cn(btn.primary, 'flex-[2]')} disabled={save.isPending}>
-            {editing ? 'Save Changes' : 'Save'}
+            Save
           </button>
         </div>
       </form>

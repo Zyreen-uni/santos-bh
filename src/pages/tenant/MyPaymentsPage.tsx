@@ -128,7 +128,7 @@ function SubmitProof({ data, bill, onClose, onDone }: { data: MyPayments; bill: 
             <button type="button" className={cn(btn.soft, 'bg-card px-3.5 py-2 text-sm')} onClick={() => input.current?.click()}>
               {file ? 'Change' : 'Attach'}
             </button>
-            <input ref={input} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-hidden="true" data-proof-input onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+            <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" tabIndex={-1} aria-hidden="true" data-proof-input onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
           </div>
         </div>
         <div className="grid grid-cols-2 gap-3.5 max-md:grid-cols-1">

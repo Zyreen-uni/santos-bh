@@ -182,12 +182,12 @@ describe('RegisterPage', () => {
     for (const label of Object.keys(GOOD)) expect(screen.getByLabelText(label)).toBeRequired();
   });
 
-  it('says "Username has already been taken" when the server refuses the username', async () => {
-    fetchMock.mockReturnValueOnce(reply(409, { error: 'Username has already been taken' }));
+  it('says "That username is taken. Choose another one." when the server refuses the username', async () => {
+    fetchMock.mockReturnValueOnce(reply(409, { error: 'That username is taken. Choose another one.' }));
     renderRegister();
     await fill(GOOD);
     await userEvent.click(screen.getByRole('button', { name: 'Register' }));
-    expect(await screen.findByRole('dialog')).toHaveTextContent('Username has already been taken');
+    expect(await screen.findByRole('dialog')).toHaveTextContent('That username is taken. Choose another one.');
     expect(screen.queryByRole('heading', { name: 'Verify your email' })).not.toBeInTheDocument();
   });
 

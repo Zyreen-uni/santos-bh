@@ -28,14 +28,15 @@ const panel = (page: Page, tabName = 'All') => page.getByRole('tabpanel', { name
 const rowOf = (page: Page, info: TestInfo, name: string, tabName = 'All') =>
   isPhone(info) ? panel(page, tabName).getByRole('listitem').filter({ hasText: name }) : panel(page, tabName).getByRole('row').filter({ hasText: name });
 
-// The 27 sample bills, plus the 2 tenants M3 adds on Oct 19 (Paolo and Lara): they join after the October bills
-// exist, so they get a rent-only bill at once, and keep it when M3 marks them inactive (M18, docs/decisions.md).
-test('the status tabs count the sample and the 2 joiners: All 29, Pending 3, Unpaid 14, Overdue 1, Paid 11', async ({ page }, info) => {
+// The 27 sample bills, plus the 3 tenants M3 adds on Oct 19 (Paolo, Lara and the typed-in tenant of M28): they join
+// after the October bills exist, so they get a rent-only bill at once, and keep it when M3 marks them inactive (M18,
+// docs/decisions.md).
+test('the status tabs count the sample and the 3 joiners: All 30, Pending 3, Unpaid 15, Overdue 1, Paid 11', async ({ page }, info) => {
   await openPayments(page);
   await expect(page.getByText('October 2026 bills, due Oct 25')).toBeVisible();
-  expect(await counts(page)).toEqual({ All: 29, Pending: 3, Unpaid: 14, Overdue: 1, Paid: 11 });
+  expect(await counts(page)).toEqual({ All: 30, Pending: 3, Unpaid: 15, Overdue: 1, Paid: 11 });
   // M3 names them "Paolo <width><number>" and "Lara <width><number>" (the sample also has Paolo Santiago and Clara).
-  for (const joiner of [`Paolo ${info.project.name}`, `Lara ${info.project.name}`]) {
+  for (const joiner of [`Paolo ${info.project.name}`, `Lara ${info.project.name}`, `Typed ${info.project.name}`]) {
     await expect(rowOf(page, info, joiner)).toContainText('₱1,500');
     await expect(rowOf(page, info, joiner)).toContainText('Unpaid');
   }
@@ -64,7 +65,7 @@ test('the status tabs count the sample and the 2 joiners: All 29, Pending 3, Unp
 test('after the due day an unpaid bill shows as Overdue', async ({ page }) => {
   await shiftClock(page, new Date('2026-10-26T09:00:00+08:00'));
   await openPayments(page);
-  expect(await counts(page)).toEqual({ All: 29, Pending: 3, Unpaid: 0, Overdue: 15, Paid: 11 });
+  expect(await counts(page)).toEqual({ All: 30, Pending: 3, Unpaid: 0, Overdue: 16, Paid: 11 });
   await tab(page, 'Overdue').click();
   await expect(panel(page, 'Overdue')).toContainText('Rina Flores');
 });
@@ -111,20 +112,42 @@ test('one payment proof downloads with its clear file name; an empty month says 
   expect(await res.json()).toEqual([]);
 });
 
-test('search shows the payment history, or "No Payment Found"', async ({ page }, info) => {
+test('search shows the matching payments by name or receipt #; a tenant name opens the payment history; else "No Payment Found"', async ({ page }, info) => {
   await openPayments(page);
-  await page.getByLabel('Search tenant name').fill('Jose');
+  // TC-PAY-13, 26: by name, only the matching rows show.
+  await page.getByLabel('Search tenant name or receipt #').fill('Jose');
   await page.getByRole('button', { name: 'Search' }).click();
+  await expect(page.getByText('Showing payments that match "Jose".')).toBeVisible();
+  await expect(rowOf(page, info, 'Jose Tan')).toHaveCount(1);
+  await expect(rowOf(page, info, 'Carla Diaz')).toHaveCount(0);
+  // TC-PAY-25: the tenant name opens the payment history.
+  await rowOf(page, info, 'Jose Tan').getByRole('button', { name: 'Jose Tan', exact: true }).click();
   const history = page.getByRole('dialog').filter({ hasText: 'Payment History' });
   await expect(history).toContainText('Jose Tan');
   await expect(history.getByRole('listitem').filter({ hasText: 'September 2026' })).toContainText('Overdue');
   await expect(history.getByRole('listitem').filter({ hasText: 'October 2026' })).toContainText('Unpaid');
   await screen(page, info, 'M6', 'history');
   await history.getByRole('button', { name: 'Back' }).click();
-  await page.getByLabel('Search tenant name').fill('Zzyzx');
+  // TC-PAY-14: by receipt number.
+  await page.getByLabel('Search tenant name or receipt #').fill('OR-000007');
+  await page.getByRole('button', { name: 'Search' }).click();
+  await expect(rowOf(page, info, 'Carla Diaz')).toHaveCount(1);
+  await expect(rowOf(page, info, 'Jose Tan')).toHaveCount(0);
+  // TC-PAY-24: Show all clears the search.
+  await page.getByRole('button', { name: 'Show all' }).click();
+  await expect(rowOf(page, info, 'Jose Tan')).toHaveCount(1);
+  await page.getByLabel('Search tenant name or receipt #').fill('Zzyzx');
   await page.getByRole('button', { name: 'Search' }).click();
   await expect(page.getByRole('dialog')).toContainText('No Payment Found');
   await page.getByRole('button', { name: 'OK' }).click();
+});
+
+test('TC-PAY-12: Download all for October 2026 saves the month ZIP', async ({ page }) => {
+  await openPayments(page);
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download all for October 2026' }).click()]);
+  expect(download.suggestedFilename()).toBe('santos-proofs-2026-10.zip');
+  const zip = await JSZip.loadAsync(readFileSync(await download.path()));
+  expect(Object.keys(zip.files)).toContain('gcash-proofs-list.csv');
 });
 
 // Ana is approved and Tess recorded, so Maria (Pending) and Rina (Unpaid) stay as the sample for M10.
@@ -145,6 +168,10 @@ test('View Proof, then Approve: "Payment Verified" with the next receipt OR-0000
   await rowOf(page, info, 'Ana Lim').getByRole('button', { name: /Receipt OR-000013/ }).click();
   const receipt = page.getByRole('dialog').filter({ hasText: 'Receipt' });
   for (const text of ['OR-000013', 'Ana Lim, Room 201', 'October 2026', '₱1,830', 'GCash']) await expect(receipt).toContainText(text);
+  await page.keyboard.press('Escape');
+  // TC-PAY-11: the paid GCash payment's Download saves the proof with a clear file name.
+  const [download] = await Promise.all([page.waitForEvent('download'), rowOf(page, info, 'Ana Lim').getByRole('button', { name: 'Download the proof of Ana Lim' }).click()]);
+  expect(download.suggestedFilename()).toMatch(/^2026-10_Room-201_Ana-Lim_OR-000013\.webp$/);
 });
 
 test('Reject sets the bill back to Unpaid', async ({ page }, info) => {

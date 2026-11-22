@@ -24,7 +24,7 @@ export function checkRegister(f: RegisterInput): string | null {
   }
   if (/[A-Z]/.test(f.username)) return 'Username must use small letters only.';
   if (!USERNAME.test(f.username.trim())) {
-    return 'Username must be 4 to 30 lowercase letters, numbers, dots or underscores.';
+    return 'Username must be 4 to 30 letters, numbers, dots or underscores, in small letters only.';
   }
   if (!/^[0-9 +()-]{7,20}$/.test(f.contactNumber.trim())) return 'Enter a valid contact number, such as 0917 123 4567.';
   if (!EMAIL.test(f.email.trim())) return 'Enter a valid email, such as maria@gmail.com.';

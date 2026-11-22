@@ -72,7 +72,7 @@ describe('checkRecord (flowchart page 5: all fields filled and valid?)', () => {
   it('refuses an empty, zero or too large amount, and a future date', () => {
     expect(checkRecord(form({ amount: '' }), b, '2026-10-20')).toMatch(/fill in/);
     expect(checkRecord(form({ amount: '0' }), b, '2026-10-20')).toMatch(/greater than 0/);
-    expect(checkRecord(form({ amount: '1,001' }), b, '2026-10-20')).toMatch(/balance of this bill is ₱1,000/);
+    expect(checkRecord(form({ amount: '1,001' }), b, '2026-10-20')).toMatch(/The amount is more than the balance of this bill \(₱1,000\)/);
     expect(checkRecord(form({ paymentDate: '2026-10-21' }), b, '2026-10-20')).toMatch(/future/);
   });
 

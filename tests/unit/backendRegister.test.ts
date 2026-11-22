@@ -54,7 +54,7 @@ describe('api/account/register', () => {
 
   it('BE-UT-058 refuses a taken username, email, full name or contact number with its own message', async () => {
     const answers: Record<string, string> = {
-      username: 'Username has already been taken', email: 'Email has already been used',
+      username: 'That username is taken. Choose another one.', email: 'Email has already been used',
       full_name: 'Full name has already been used', contact: 'Contact number has already been used',
     };
     for (const [what, message] of Object.entries(answers)) {
@@ -104,7 +104,7 @@ describe('api/account/register', () => {
 
   it('BE-UT-064 a username or detail taken between the steps is refused at Verify with its message; anything else is a 500', async () => {
     state.createUser = () => ({ data: null, error: { message: 'A user with this email address has already been registered', status: 422 } });
-    expect(await call(handler, { body: { step: 'verify', ...FORM, code: '123456' } })).toEqual({ status: 409, body: { error: 'Username has already been taken' } });
+    expect(await call(handler, { body: { step: 'verify', ...FORM, code: '123456' } })).toEqual({ status: 409, body: { error: 'That username is taken. Choose another one.' } });
     // The sign-up trigger's unique indexes only give "Database error saving new user": the handler asks again.
     state.createUser = () => {
       taken = 'contact';

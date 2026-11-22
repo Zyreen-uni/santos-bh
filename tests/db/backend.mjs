@@ -631,9 +631,9 @@ export function backendCases(db, { as, denied, eq, ids, MONTH, saveBills, ROOMS,
       },
     },
     {
-      id: 'BE-IT-670', req: 'FR-031', module: 'M24', title: 'change_username refuses a taken username with "Username has already been taken"',
+      id: 'BE-IT-670', req: 'FR-031', module: 'M24', title: 'change_username refuses a taken username with "That username is taken. Choose another one."',
       input: 'As the service role, change_username(Ben, "carl"); then as Ben himself.',
-      expected: 'The service role gets "Username has already been taken" (23505); Ben may not call it at all.',
+      expected: 'The service role gets "That username is taken. Choose another one." (23505); Ben may not call it at all.',
       fn: async () => {
         await db.query('savepoint sr');
         await db.query('set local role service_role');
@@ -641,7 +641,7 @@ export function backendCases(db, { as, denied, eq, ids, MONTH, saveBills, ROOMS,
         try { await db.query(`select public.change_username($1, 'carl')`, [ids.ben]); } catch (e) { msg = `${e.code} ${e.message}`; }
         await db.query('rollback to savepoint sr');
         await db.query('reset role');
-        eq(msg, '23505 Username has already been taken', 'message');
+        eq(msg, '23505 That username is taken. Choose another one.', 'message');
         await denied(ids.ben, `select public.change_username($1, 'bennyboy')`, [ids.ben]);
       },
     },
@@ -750,13 +750,20 @@ export function backendCases(db, { as, denied, eq, ids, MONTH, saveBills, ROOMS,
       },
     },
     {
-      id: 'BE-IT-686', req: 'FR-037', module: 'M27', title: 'the owner cannot type a new tenant record or call the old add_tenant; tenant records come from sign-up',
-      input: 'As the owner: insert into tenants; call add_tenant. As the server: the sign-up trigger makes a record for a new login.',
-      expected: 'The insert is refused by row level security; add_tenant no longer exists; the new login gets its tenant record.',
+      id: 'BE-IT-686', req: 'FR-037', module: 'M28', title: 'the owner adds a typed-in tenant with add_tenant (no login yet); a tenant cannot; sign-up still makes records',
+      input: 'As the owner: add_tenant(Typed In, 0917 000 9999, room 203, 2026-10-19). As a tenant: insert into tenants and call add_tenant. As the server: the sign-up trigger makes a record for a new login.',
+      expected: 'The owner gets a new active record with no login and a room 203 stay; once 203 is full add_tenant saves nothing; the tenant is refused both ways; the new login gets its tenant record.',
       fn: async () => {
-        await denied(ids.owner, `insert into public.tenants (full_name, contact_number) values ('Typed In', '0917 000 9999')`);
-        const gone = await denied(ids.owner, `select public.add_tenant('Typed In', '0917 000 9999', $1, '2026-10-19')`, [ids.r203]);
-        eq(/does not exist/.test(gone.message), true, `add_tenant: ${gone.message}`);
+        const id = (await as(ids.owner, `select public.add_tenant('Typed In', '0917 000 9999', $1, '2026-10-19') as id`, [ids.r203])).rows[0].id;
+        eq(await count(`select count(*) from public.tenants where tenant_id = $1 and user_id is null and status = 'active'`, [id]), 1, 'typed record');
+        eq(await count(`select count(*) from public.room_assignments where tenant_id = $1 and room_id = $2 and date_ended is null`, [id, ids.r203]), 1, 'stay');
+        await db.query(`update public.rooms set capacity = public.room_occupants(room_id) where room_id = $1`, [ids.r203]);
+        const before = await count(`select count(*) from public.tenants`);
+        const full = await denied(ids.owner, `select public.add_tenant('Full Room', '0917 000 9997', $1, '2026-10-19')`, [ids.r203]);
+        eq(/full/.test(full.message), true, `full room: ${full.message}`);
+        eq(await count(`select count(*) from public.tenants`), before, 'a full room saves no record');
+        await denied(ids.ben, `insert into public.tenants (full_name, contact_number) values ('Typed Two', '0917 000 9998')`);
+        await denied(ids.ben, `select public.add_tenant('Typed Two', '0917 000 9998', $1, '2026-10-19')`, [ids.r203]);
         const u = (await db.query(`insert into auth.users (id, email, raw_user_meta_data) values (gen_random_uuid(), 'newbie@santosbh.local', '{"full_name":"New Bie","contact_number":"0917 000 8888"}') returning id`)).rows[0].id;
         eq(await count(`select count(*) from public.tenants where user_id = $1 and full_name = 'New Bie'`, [u]), 1, 'sign-up record');
       },
