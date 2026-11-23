@@ -1,6 +1,6 @@
 // Shared rules of the Vercel cron jobs (NFR-005, NFR-006).
 import { timingSafeEqual } from 'node:crypto';
-import type { ApiRequest } from './http';
+import type { ApiRequest } from './http.js';
 
 // Vercel sends "Authorization: Bearer <CRON_SECRET>" to each cron path. Without a secret set, nothing gets in.
 export function cronAllowed(req: ApiRequest, secret = process.env.CRON_SECRET): boolean {

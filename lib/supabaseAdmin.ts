@@ -1,7 +1,7 @@
 // Server-side Supabase client for Vercel API functions. It uses the service role key,
 // which skips row level security, so it never goes to the browser.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { HttpError, type ApiRequest } from './http';
+import { HttpError, type ApiRequest } from './http.js';
 
 let client: SupabaseClient | undefined;
 

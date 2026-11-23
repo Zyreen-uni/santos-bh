@@ -452,3 +452,6 @@ Open problems: none (the red verify of 2026-10-29 is fixed, see "M21 status")
 - M28 done 2026-11-22: Create Login / Reset Password back on the profile, Add Tenant both ways, the QA fails of the
   deployed-app results file fixed (wording, payments search/receipt/download, Back buttons, subject limit). 265 unit,
   652 db, 375 e2e. Review PASS (second round: docs, two e2e tests).
+- 2026-11-23 live fix: Register gave error 500 on Vercel. lib/supabaseAdmin.ts imported './http' with no .js, so every
+  api function using admin() crashed on load in Node ESM (Vite hid it locally). Fixed there and in lib/cron.ts; new unit
+  test tests/unit/serverImports.test.ts. 266 unit.
