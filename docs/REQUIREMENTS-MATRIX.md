@@ -46,6 +46,7 @@ extra.mjs: the module checks, named by module), e2e tests in e2e.
 | FR-035 | Register: every box required, no capital letters in the username, account made only after the emailed 6-digit code (10 minutes, 5 tries, resend after 60 s) | M25 | e2e/m25-register-code.spec.ts; tests/unit/RegisterPage.test.tsx; tests/unit/validation.test.ts; tests/unit/otp.test.ts; tests/db/backend.mjs (BE-IT-671 to 675); tests/db/api.mjs (BE-IT-676 to 680) | Pass |
 | FR-036 | Forgot Password: a 6-digit code to the account's email (asked by username or email), then a new password; same answer for unknown or inactive accounts; logged without the password | M26 | e2e/m26-forgot-password.spec.ts; tests/unit/ForgotPasswordPage.test.tsx; tests/db/backend.mjs (BE-IT-681, 682); tests/db/api.mjs (BE-IT-683, 684) | Pass |
 | FR-037 | Add Tenant only from registered accounts (no owner-made records or logins); no two active tenants share a full name, email or contact number | M27 | e2e/m03-tenants.spec.ts; tests/unit/tenants.test.ts; tests/unit/utils.test.ts; tests/unit/backendRegister.test.ts; tests/db/extra.mjs (BE-IT-065); tests/db/backend.mjs (BE-IT-139, 685 to 687); tests/db/api.mjs (BE-IT-688, 689) | Pass |
+| FR-038 | Manage Accounts in Settings: list, search, select, Edit (Status, Tenant Manager), Delete (inactive, Restore), Delete Permanently (no history only) | M29 | e2e/m29-manage-accounts.spec.ts; tests/unit/manageAccounts.test.ts; tests/db/backend.mjs (BE-IT-690 to 694) | Pass |
 
 ## Non-functional requirements
 

@@ -1,7 +1,7 @@
 # Notes
 
-Current module: none (M28 done). Deploy steps for M24 to M28 in docs/NEEDS_HUMAN.md.
-Last green test count: 1292 (265 unit, 652 db, 375 e2e)
+Current module: none (M29 done). Live: migration 20261123000000_manage_accounts.sql still to apply.
+Last green test count: 1316 (272 unit, 657 db, 387 e2e)
 Open problems: none (the red verify of 2026-10-29 is fixed, see "M21 status")
 
 ## Local setup facts (read after a context reset)
@@ -455,3 +455,13 @@ Open problems: none (the red verify of 2026-10-29 is fixed, see "M21 status")
 - 2026-11-23 live fix: Register gave error 500 on Vercel. lib/supabaseAdmin.ts imported './http' with no .js, so every
   api function using admin() crashed on load in Node ESM (Vite hid it locally). Fixed there and in lib/cron.ts; new unit
   test tests/unit/serverImports.test.ts. 266 unit.
+
+## M29 plan (2026-11-23, Manage Accounts in Settings)
+- Migration 20261123000000_manage_accounts.sql: account_in_use (internal), account_list, set_account_status,
+  delete_account_permanently (owner only, security definer; deletes the tenant record then auth.users in one step).
+- One popup from Settings (list, then the selected account); Edit Account popup; three confirms.
+- Tests: db BE-IT-690..694, unit manageAccounts.test.ts, e2e m29 (registers a fresh account per width for the
+  permanent delete; signs out by clearing localStorage before logging in as someone else).
+- M29 done 2026-11-23: Manage Accounts in Settings (list, search, Edit status and manager, Delete = inactive with
+  Restore, Delete Permanently for no history). 272 unit, 657 db, 387 e2e. Review PASS. QA cases TC-SET-20 to 35 added to
+  Downloads	estcase\Test Case-Revision all.xlsx (human, 2026-11-23).

@@ -781,6 +781,84 @@ export function backendCases(db, { as, denied, eq, ids, MONTH, saveBills, ROOMS,
         eq(await taken('Ben Dela Cruz', '0917 123 4567'), 'null', 'inactive frees them');
       },
     },
+    // ---------------------------------------------------------------- 10. M29 manage accounts in Settings
+    {
+      id: 'BE-IT-690', req: 'FR-038', module: 'M29', title: 'account_list gives the owner every tenant login with its room, manager and whether it has history; a tenant cannot call it',
+      input: 'As the owner: account_list(). As Ben: account_list().',
+      expected: 'The owner gets anna, benny, carl and dina (not the owner, not FE who has no login): anna room 101 and manager; benny 101 and carl 201 with history; dina no room and no history. Ben is refused.',
+      fn: async () => {
+        const rows = (await as(ids.owner, `select username, room_number, is_manager, in_use from public.account_list()`)).rows;
+        eq(rows.map((r) => r.username).sort().join(','), 'anna,benny,carl,dina', 'accounts');
+        const by = Object.fromEntries(rows.map((r) => [r.username, r]));
+        eq(`${by.anna.room_number} ${by.anna.is_manager} ${by.anna.in_use}`, '101 true true', 'anna');
+        eq(`${by.benny.room_number} ${by.benny.in_use}`, '101 true', 'ben');
+        eq(`${by.carl.room_number} ${by.carl.in_use}`, '201 true', 'carl');
+        eq(`${by.dina.room_number} ${by.dina.is_manager} ${by.dina.in_use}`, 'null false false', 'dina');
+        await denied(ids.ben, `select * from public.account_list()`);
+      },
+    },
+    {
+      id: 'BE-IT-691', req: 'FR-038', module: 'M29', title: 'set_account_status makes an account inactive like Mark Inactive, and active again; only the owner, only tenant logins',
+      input: 'As the owner: set ANNA (manager, room 101) inactive, then active. As Ben: set Carl inactive. As the owner: set the owner account inactive.',
+      expected: 'ANNA: login and record inactive, room 101 ended, no manager; then login and record active again with no room. Ben is refused; the owner account is "Account not found".',
+      fn: async () => {
+        await as(ids.owner, `select public.set_account_status($1, 'inactive')`, [ids.anna]);
+        eq((await db.query(`select status from public.profiles where id = $1`, [ids.anna])).rows[0].status, 'inactive', 'login');
+        eq((await db.query(`select status from public.tenants where tenant_id = $1`, [ids.t_anna])).rows[0].status, 'inactive', 'record');
+        eq(await count(`select count(*) from public.room_assignments where tenant_id = $1 and date_ended is null`, [ids.t_anna]), 0, 'room ended');
+        eq(await count(`select count(*) from public.tenant_manager`), 0, 'manager ended');
+        await as(ids.owner, `select public.set_account_status($1, 'active')`, [ids.anna]);
+        eq((await db.query(`select p.status || ' ' || t.status as s from public.profiles p join public.tenants t on t.user_id = p.id where p.id = $1`, [ids.anna])).rows[0].s, 'active active', 'restored');
+        await denied(ids.ben, `select public.set_account_status($1, 'inactive')`, [ids.carl]);
+        const e = await denied(ids.owner, `select public.set_account_status($1, 'inactive')`, [ids.owner]);
+        eq(e.message, 'Account not found', 'owner account');
+      },
+    },
+    {
+      id: 'BE-IT-692', req: 'FR-038', module: 'M29', title: 'Restore is refused when another active tenant now has the same full name, and nothing changes',
+      input: 'Set BEN inactive; give CARL the full name "ben"; as the owner set BEN active.',
+      expected: 'Refused by tenants_full_name_unique; the login and record of BEN stay inactive.',
+      fn: async () => {
+        await as(ids.owner, `select public.set_account_status($1, 'inactive')`, [ids.ben]);
+        await db.query(`update public.tenants set full_name = 'ben' where tenant_id = $1`, [ids.t_carl]);
+        const e = await denied(ids.owner, `select public.set_account_status($1, 'active')`, [ids.ben]);
+        eq(e.message.includes('tenants_full_name_unique'), true, e.message);
+        eq((await db.query(`select p.status || ' ' || t.status as s from public.profiles p join public.tenants t on t.user_id = p.id where p.id = $1`, [ids.ben])).rows[0].s, 'inactive inactive', 'unchanged');
+      },
+    },
+    {
+      id: 'BE-IT-693', req: 'FR-038', module: 'M29', title: 'delete_account_permanently removes a login with no history and its record, logged; an account with history is refused',
+      input: 'As the owner: delete DINA (no room, no bills) permanently; then BEN (room 101). As Ben: delete CARL.',
+      expected: 'The record, profile and Auth login of DINA are gone and one tenants delete log names the owner; BEN is refused with "This account has history. Use Delete to make it inactive instead." and stays; Ben is refused.',
+      fn: async () => {
+        await as(ids.owner, `select public.delete_account_permanently($1)`, [ids.dina]);
+        eq(await count(`select count(*) from public.tenants where tenant_id = $1`, [ids.t_dina]), 0, 'record');
+        eq(await count(`select count(*) from public.profiles where id = $1`, [ids.dina]), 0, 'profile');
+        eq(await count(`select count(*) from auth.users where id = $1`, [ids.dina]), 0, 'login');
+        eq(await count(`select count(*) from public.activity_logs where table_name = 'tenants' and action = 'delete' and record_id = $1 and actor_id = $2`, [String(ids.t_dina), ids.owner]), 1, 'logged');
+        const e = await denied(ids.owner, `select public.delete_account_permanently($1)`, [ids.ben]);
+        eq(e.message, 'This account has history. Use Delete to make it inactive instead.', 'history');
+        eq(await count(`select count(*) from public.profiles where id = $1`, [ids.ben]), 1, 'ben stays');
+        await denied(ids.ben, `select public.delete_account_permanently($1)`, [ids.carl]);
+      },
+    },
+    {
+      id: 'BE-IT-694', req: 'FR-038', module: 'M29', title: 'account_in_use counts a past room or a concern as history; nobody calls it straight',
+      input: 'DINA has nothing; give DINA a concern; take it back; give DINA an ended room stay. As the owner call account_in_use.',
+      expected: 'false; true (false again once the concern is taken back); true. The direct call by the owner is refused.',
+      fn: async () => {
+        const inUse = async () => (await db.query(`select public.account_in_use($1) as u`, [ids.dina])).rows[0].u;
+        eq(await inUse(), false, 'nothing');
+        await db.query('savepoint concern');
+        await db.query(`insert into public.concerns (tenant_id, subject, details) values ($1, 'Sink', 'Leaks')`, [ids.t_dina]);
+        eq(await inUse(), true, 'concern');
+        await db.query('rollback to savepoint concern');
+        eq(await inUse(), false, 'concern taken back');
+        await db.query(`insert into public.room_assignments (tenant_id, room_id, date_started, date_ended) values ($1, $2, '2026-01-01', '2026-02-01')`, [ids.t_dina, ids.r202]);
+        eq(await inUse(), true, 'past room');
+        await denied(ids.owner, `select public.account_in_use($1)`, [ids.dina]);
+      },
+    },
     // ---------------------------------------------------------------- 9. M26 forgot password with an email code
     {
       id: 'BE-IT-681', req: 'FR-036', module: 'M26', title: 'reset_target finds the account and its email from a username or an email, for tenants and the owner',

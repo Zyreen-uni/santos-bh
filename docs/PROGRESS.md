@@ -31,3 +31,4 @@ Tick a module only after its tests pass, the reviewer wrote reports/reviews/<id>
 - [x] M26 Forgot Password with an email code
 - [x] M27 Add Tenant from registered accounts
 - [x] M28 Create Login and Reset Password back on the tenant profile
+- [x] M29 Manage Accounts in Settings

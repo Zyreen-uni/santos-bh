@@ -292,3 +292,16 @@ Scope: api/admin/accounts.ts, api/admin/password.ts (from before M27), TenantsPa
 - The sample data gets one older record with no login and no room (Fe Ramos), so Create Login can be tried.
 - Checks: unit tests BE-UT-001 to 016 back plus BE-UT-072 (inactive); api tests BE-IT-656, 657 back; e2e: Create
   Login for Fe Ramos then Add Tenant, owner Reset Password, a tenant cannot use the owner API.
+
+## M29 Manage Accounts in Settings (FR-038)
+Asked by the human on 2026-11-23: in Settings the owner selects, edits and deletes accounts.
+Scope: migration 20261123000000_manage_accounts.sql, src/lib/manageAccounts.ts, src/components/ManageAccounts.tsx,
+SettingsPage, tests.
+- Settings > Manage Accounts opens one popup: the tenant logins (search name or username, Active / Deleted with
+  counts). Selecting one shows Status, Room, Contact #, Email, Tenant Manager and Edit, Delete or Restore,
+  Delete Permanently (only with no history), Back.
+- Edit: Status (Active, Inactive) and Tenant Manager (Yes, No). "Invalid Input" for an inactive or roomless manager.
+- Delete = inactive like Mark Inactive ("Delete this account?", "Account Deleted"); Restore ("Account Restored").
+  Delete Permanently removes the login and its record in one step ("Delete this account permanently?",
+  "Account Deleted Permanently"); an account with a room, bills, payments, concerns or messages is refused.
+- Checks: db BE-IT-690 to 694; unit tests/unit/manageAccounts.test.ts; e2e e2e/m29-manage-accounts.spec.ts.

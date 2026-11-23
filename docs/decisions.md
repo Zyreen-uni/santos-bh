@@ -95,3 +95,6 @@ These win over anything older in the paper or the reference files.
   on the tenant profile and on Utility Billing at every width. The Subject of a concern stops at 150 with a message.
 - No two active tenants may share a full name, an email or a contact number. An inactive tenant's details may be used
   again.
+- 2026-11-23 (human, M29): Settings gets Manage Accounts. Delete makes the account inactive (history kept, can be
+  restored); Delete Permanently is offered too, but only for an account with no history. Edit changes Status and
+  Tenant Manager only.

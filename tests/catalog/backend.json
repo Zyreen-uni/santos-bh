@@ -9518,5 +9518,55 @@
   "input": "it.room registers with the emailed code; the signed-in owner calls assign_registered_tenant for it.room into a free room; it.room reads its room history.",
   "expected": "One current stay in that room; it.room sees exactly that stay.",
   "file": "tests/db/api.mjs"
+ },
+ {
+  "id": "BE-IT-690",
+  "level": "Integration",
+  "requirement": "FR-038",
+  "module": "M29",
+  "description": "account_list gives the owner every tenant login with its room, manager and whether it has history; a tenant cannot call it",
+  "input": "As the owner: account_list(). As Ben: account_list().",
+  "expected": "The owner gets anna, benny, carl and dina (not the owner, not FE who has no login): anna room 101 and manager; benny 101 and carl 201 with history; dina no room and no history. Ben is refused.",
+  "file": "tests/db/backend.mjs"
+ },
+ {
+  "id": "BE-IT-691",
+  "level": "Integration",
+  "requirement": "FR-038",
+  "module": "M29",
+  "description": "set_account_status makes an account inactive like Mark Inactive, and active again; only the owner, only tenant logins",
+  "input": "As the owner: set ANNA (manager, room 101) inactive, then active. As Ben: set Carl inactive. As the owner: set the owner account inactive.",
+  "expected": "ANNA: login and record inactive, room 101 ended, no manager; then login and record active again with no room. Ben is refused; the owner account is \"Account not found\".",
+  "file": "tests/db/backend.mjs"
+ },
+ {
+  "id": "BE-IT-692",
+  "level": "Integration",
+  "requirement": "FR-038",
+  "module": "M29",
+  "description": "Restore is refused when another active tenant now has the same full name, and nothing changes",
+  "input": "Set BEN inactive; give CARL the full name \"ben\"; as the owner set BEN active.",
+  "expected": "Refused by tenants_full_name_unique; the login and record of BEN stay inactive.",
+  "file": "tests/db/backend.mjs"
+ },
+ {
+  "id": "BE-IT-693",
+  "level": "Integration",
+  "requirement": "FR-038",
+  "module": "M29",
+  "description": "delete_account_permanently removes a login with no history and its record, logged; an account with history is refused",
+  "input": "As the owner: delete DINA (no room, no bills) permanently; then BEN (room 101). As Ben: delete CARL.",
+  "expected": "The record, profile and Auth login of DINA are gone and one tenants delete log names the owner; BEN is refused with \"This account has history. Use Delete to make it inactive instead.\" and stays; Ben is refused.",
+  "file": "tests/db/backend.mjs"
+ },
+ {
+  "id": "BE-IT-694",
+  "level": "Integration",
+  "requirement": "FR-038",
+  "module": "M29",
+  "description": "account_in_use counts a past room or a concern as history; nobody calls it straight",
+  "input": "DINA has nothing; give DINA a concern; take it back; give DINA an ended room stay. As the owner call account_in_use.",
+  "expected": "false; true (false again once the concern is taken back); true. The direct call by the owner is refused.",
+  "file": "tests/db/backend.mjs"
  }
 ]

@@ -40,6 +40,7 @@ Source: docs/reference/paper/SantosBoardingHouse-revised-preview.pdf. Every modu
 - FR-035 (HIGH): The system shall require every Register field, refuse a username with capital letters, email a 6-digit code to the new tenant, and create the account only after the right code is typed (the code works for 10 minutes and 5 tries; a new code can be asked for every 60 seconds).
 - FR-036 (HIGH): The system shall allow a user who forgot their password to get a 6-digit code at the email of their account (asked for by username or email) and set a new password with it.
 - FR-037 (HIGH): The system shall let the admin add only tenants who already registered an account, by giving them a room, and shall refuse a full name, email or contact number that another active tenant has.
+- FR-038 (MEDIUM): The system shall let the admin manage tenant accounts in Settings: list and search them, select one, edit its status and tenant manager role, delete it (make it inactive, which can be restored), and delete permanently an account that has no history.
 
 ## Non-functional requirements
 - NFR-001 Usability: The system shall use a simple, intuitive interface that admins and tenants can operate without training.
