@@ -54,7 +54,7 @@ const monthName = (iso: string) => {
 };
 
 const FIELD: Record<string, string> = {
-  full_name: 'Full Name', contact_number: 'Contact #', email: 'Email', photo_path: 'Photo', status: 'Status', room_number: 'Room #',
+  proofs: 'GCash Proofs', bill_photos: 'Bill Photos', bytes: 'Bytes', full_name: 'Full Name', contact_number: 'Contact #', email: 'Email', photo_path: 'Photo', status: 'Status', room_number: 'Room #',
   capacity: 'Capacity', building_id: 'Building', monthly_rent: 'Monthly Rent', due_day: 'Due Day', gcash_name: 'GCash Name',
   gcash_number: 'GCash Number', amount: 'Amount', amount_paid: 'Amount Paid', rent_share: 'Rent', electric_share: 'Electric',
   water_share: 'Water', total_amount: 'Total', due_date: 'Due Date', method: 'Method', reference_no: 'Reference #',
@@ -110,6 +110,8 @@ export function describe(l: RawLog, names: Names): Log {
     case 'announcements': record = `Announcement${row.title ? `, ${row.title}` : ''}`; break;
     // A password reset by email code (M26) writes this row, and older owner resets (M19) may still be here. Never the password itself.
     case 'auth_password': record = `Password, ${tenant ?? ''}`.replace(/, $/, ''); break;
+    // M31 Clear Storage: the owner deleted one month's photo files (the records stay).
+    case 'storage_files': record = `Photo files${month ? `, ${monthName(month)}` : ''}`; break;
     default: record = `${l.table_name} ${l.record_id}`;
   }
   // Ids and bookkeeping columns mean nothing to a person, so they are left out.

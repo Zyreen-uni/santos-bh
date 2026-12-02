@@ -3,6 +3,9 @@
 // The real handlers in api/ are loaded through Vite (as the dev server runs them) and called with real logins.
 // Auth cannot run inside the database test transaction, so these run after it, on their own temporary accounts
 // (it.*@santosbh.local) and tenant records, which are removed again at the end, pass or fail.
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { createServer } from 'vite';
 import { createClient } from '@supabase/supabase-js';
 import { clearMail, latestCode, mailCount } from '../../scripts/mailpit.mjs';
@@ -70,6 +73,16 @@ export function apiCases() {
       id: 'BE-IT-689', req: 'FR-037', module: 'M27', title: 'the owner gives a tenant who registered through the api a room, and that tenant sees it',
       input: 'it.room registers with the emailed code; the signed-in owner calls assign_registered_tenant for it.room into a free room; it.room reads its room history.',
       expected: 'One current stay in that room; it.room sees exactly that stay.',
+    },
+    {
+      id: 'BE-IT-700', req: 'FR-040', module: 'M31', title: 'api/admin/storage deletes the photo files of one past month, lists them as cleared and writes one history row; the records stay',
+      input: 'A January 2020 rest house bill with its photo in Storage. As a tenant, then as the owner: POST { month: 2020-01 }; then 2020-01 again, the current month and "2020-13".',
+      expected: 'Tenant 403. Owner 200 with 0 proofs and 1 bill photo; the file is gone from Storage; cleared_files has it; the bill row is still there; one storage_files delete row in the history logs. Again: 404; current month and a bad month: 400.',
+    },
+    {
+      id: 'BE-IT-701', req: 'FR-039', module: 'M30', title: 'api/admin/backups lists the backups newest first, downloads one as saved, and checks every table against the database',
+      input: 'Two backups in a backup folder: 2020-01-02 made now by the real backup code, 2020-01-01 the same without "rooms". As a tenant, then the owner: list; download 2020-01-02; check both; download 2019-12-31; check a bad day.',
+      expected: 'Tenant 403. List: 2020-01-02 then 2020-01-01 with their sizes. Download: the same text as the file. Check 2020-01-02: ok, every table with the same rows as now. Check 2020-01-01: not ok, "rooms" missing. Unknown day 404, bad day 400.',
     },
   ];
 }
@@ -311,6 +324,61 @@ export async function runApiTests({ db, local, record }) {
       const { data } = await mine.from('room_assignments').select('room_id, date_ended');
       check(JSON.stringify(data) === JSON.stringify([{ room_id: Number(room), date_ended: null }]), `stays: ${JSON.stringify(data)}`);
     });
+
+    // ---------------------------------------------------------------- M31 Clear Storage
+    const storageApi = await load('/api/admin/storage.ts');
+    // A tenant with a live session (it.ben was signed out by the password reset in BE-IT-657).
+    const tenantToken = await signIn('it.carl2', PASSWORD);
+    await record(byId('BE-IT-700'), async () => {
+      const owner = (await db.query(`select id from auth.users where email = 'it.owner@santosbh.local'`)).rows[0].id;
+      const ub = (await db.query(`insert into public.utility_bills (billing_month, meter_type, amount, photo_path, entered_by) values ('2020-01-01', 'rest_house', 900, 'it-2020-01/rest.webp', $1) returning utility_bill_id`, [owner])).rows[0].utility_bill_id;
+      const up = await service.storage.from('utility-bills').upload('it-2020-01/rest.webp', Buffer.from('it photo'), { contentType: 'image/webp', upsert: true });
+      check(!up.error, `upload: ${up.error?.message}`);
+      check((await call(storageApi, tenantToken, { month: '2020-01' })).status === 403, 'a tenant was not refused');
+      const r = await call(storageApi, ownerToken, { month: '2020-01' });
+      check(r.status === 200 && r.body.proofs === 0 && r.body.billPhotos === 1, `owner: ${r.status} ${JSON.stringify(r.body)}`);
+      const { data: left } = await service.storage.from('utility-bills').list('it-2020-01');
+      check((left ?? []).length === 0, `the file is still in Storage: ${JSON.stringify(left)}`);
+      check((await db.query(`select 1 from public.cleared_files where bucket_id = 'utility-bills' and path = 'it-2020-01/rest.webp'`)).rowCount === 1, 'not in cleared_files');
+      check((await db.query(`select 1 from public.utility_bills where utility_bill_id = $1`, [ub])).rowCount === 1, 'the bill row is gone');
+      check((await db.query(`select 1 from public.activity_logs where table_name = 'storage_files' and action = 'delete' and record_id = '2020-01' and actor_id = $1`, [owner])).rowCount === 1, 'no history row');
+      check((await call(storageApi, ownerToken, { month: '2020-01' })).status === 404, 'a cleared month was offered again');
+      const now = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }).slice(0, 7);
+      check((await call(storageApi, ownerToken, { month: now })).status === 400, 'the current month was not refused');
+      check((await call(storageApi, ownerToken, { month: '2020-13' })).status === 400, 'a bad month was not refused');
+    });
+
+    // ---------------------------------------------------------------- M30 Backups
+    const backupsApi = await load('/api/admin/backups.ts');
+    await record(byId('BE-IT-701'), async () => {
+      const dir = mkdtempSync(path.join(tmpdir(), 'santos-backups-'));
+      const before = process.env.BACKUP_DIR;
+      process.env.BACKUP_DIR = dir;
+      try {
+        const { dumpTables } = await vite.ssrLoadModule('/lib/backup.ts');
+        const { dump, error } = await dumpTables(service);
+        check(!error, `dump: ${error}`);
+        mkdirSync(path.join(dir, 'backups'));
+        writeFileSync(path.join(dir, 'backups', 'santos-bh-2020-01-01.json'), JSON.stringify({ ...dump, rooms: undefined }));
+        writeFileSync(path.join(dir, 'backups', 'santos-bh-2020-01-02.json'), JSON.stringify(dump));
+        check((await call(backupsApi, tenantToken, { action: 'list' })).status === 403, 'a tenant was not refused');
+        const list = await call(backupsApi, ownerToken, { action: 'list' });
+        check(list.status === 200 && list.body.backups.map((b) => b.day).join(',') === '2020-01-02,2020-01-01' && list.body.backups.every((b) => b.size > 0), `list: ${JSON.stringify(list.body)}`);
+        const down = await call(backupsApi, ownerToken, { action: 'download', day: '2020-01-02' });
+        check(down.status === 200 && down.body.name === 'santos-bh-2020-01-02.json' && down.body.content === readFileSync(path.join(dir, 'backups', 'santos-bh-2020-01-02.json'), 'utf8'), 'the download differs from the file');
+        const good = await call(backupsApi, ownerToken, { action: 'check', day: '2020-01-02' });
+        const changed = (good.body.tables ?? []).filter((t) => t.backup !== t.now);
+        check(good.status === 200 && good.body.ok && good.body.tables.length === Object.keys(dump).length && changed.length === 0, `check: ${JSON.stringify(good.body)}`);
+        const bad = await call(backupsApi, ownerToken, { action: 'check', day: '2020-01-01' });
+        check(bad.status === 200 && !bad.body.ok && bad.body.missing.join(',') === 'rooms', `broken: ${JSON.stringify(bad.body)}`);
+        check((await call(backupsApi, ownerToken, { action: 'download', day: '2019-12-31' })).status === 404, 'an unknown day was not 404');
+        check((await call(backupsApi, ownerToken, { action: 'check', day: '../etc' })).status === 400, 'a bad day was not 400');
+      } finally {
+        if (before === undefined) delete process.env.BACKUP_DIR;
+        else process.env.BACKUP_DIR = before;
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
   } finally {
     await vite.close();
     await cleanup(db);
@@ -328,6 +396,11 @@ async function cleanup(db) {
     await db.query(`delete from public.tenants where tenant_id = any($1)`, [tenants]);
   }
   await db.query(`delete from public.activity_logs where table_name = 'tenants' and new_data->>'full_name' like 'IT %'`);
+  // M31: the January 2020 test bill, its cleared file and their history rows.
+  const ub = (await db.query(`select utility_bill_id from public.utility_bills where photo_path like 'it-2020-01/%'`)).rows.map((r) => String(r.utility_bill_id));
+  await db.query(`delete from public.activity_logs where (table_name = 'utility_bills' and record_id = any($1)) or (table_name = 'storage_files' and record_id = '2020-01')`, [ub]);
+  await db.query(`delete from public.utility_bills where photo_path like 'it-2020-01/%'`);
+  await db.query(`delete from public.cleared_files where path like 'it-2020-01/%'`);
   await db.query(`delete from auth.users where email like 'it.%@santosbh.local'`);
   await db.query(`delete from private.email_codes where email like 'it.%'`);
 }

@@ -98,3 +98,9 @@ These win over anything older in the paper or the reference files.
 - 2026-11-23 (human, M29): Settings gets Manage Accounts. Delete makes the account inactive (history kept, can be
   restored); Delete Permanently is offered too, but only for an account with no history. Edit changes Status and
   Tenant Manager only.
+- 2026-11-24 (human, M30): QA tests the backups only inside the app (no Vercel dashboard, no npm). Settings gets
+  Backups: the daily backups with Download and Check (every table in the file, its rows then and now). No Restore in
+  the app (one wrong click would overwrite everything); restoring stays scripts/restore.mjs for the developer.
+- 2026-11-24 (human, M31): the owner can free file storage by hand. Dashboard > Storage Used > Clear Storage: pick a
+  past month and delete its GCash proof and bill photo files after a confirmation. Payments, receipts and bills stay.
+  Never the current month, never the proof of a payment still Pending. Profile photos are not touched.

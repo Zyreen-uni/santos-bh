@@ -119,7 +119,9 @@ writeFileSync('.env.local', [
   `VITE_SUPABASE_URL=${local.apiUrl}`, `VITE_SUPABASE_ANON_KEY=${local.anonKey}`,
   `SUPABASE_URL=${local.apiUrl}`, `SUPABASE_SERVICE_ROLE_KEY=${local.serviceRoleKey}`, `CRON_SECRET=${cronSecret}`,
   // M25: the local mail catcher, where the e2e tests read the email codes.
-  `MAILPIT_URL=${local.mailUrl}`, '',
+  `MAILPIT_URL=${local.mailUrl}`,
+  // M30: the daily backups on this computer (Vercel Blob on the live site). Git-ignored.
+  'BACKUP_DIR=.backups-local', '',
 ].join('\n'));
 
 const admin = createClient(local.apiUrl, local.serviceRoleKey, { auth: { autoRefreshToken: false, persistSession: false } });

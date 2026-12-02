@@ -1,3 +1,4 @@
+import { photoError } from '@/lib/clearStorage';
 import { supabase } from '@/lib/supabase';
 
 export interface MeterRoom {
@@ -141,6 +142,6 @@ export function checkMeters(entries: MeterEntry[]): { key: string; message: stri
 
 export async function signedPhotoUrl(path: string) {
   const { data, error } = await supabase.storage.from('utility-bills').createSignedUrl(path, 3600);
-  if (error) throw error;
+  if (error) throw await photoError('utility-bills', path, error);
   return data.signedUrl;
 }

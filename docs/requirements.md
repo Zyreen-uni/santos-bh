@@ -41,6 +41,8 @@ Source: docs/reference/paper/SantosBoardingHouse-revised-preview.pdf. Every modu
 - FR-036 (HIGH): The system shall allow a user who forgot their password to get a 6-digit code at the email of their account (asked for by username or email) and set a new password with it.
 - FR-037 (HIGH): The system shall let the admin add only tenants who already registered an account, by giving them a room, and shall refuse a full name, email or contact number that another active tenant has.
 - FR-038 (MEDIUM): The system shall let the admin manage tenant accounts in Settings: list and search them, select one, edit its status and tenant manager role, delete it (make it inactive, which can be restored), and delete permanently an account that has no history.
+- FR-039 (MEDIUM): The system shall let the admin see the daily backups in Settings (day, time saved, size), download a backup file, and check a backup: every table is in the file, with its row count in the backup and in the system now.
+- FR-040 (MEDIUM): The system shall let the admin delete the GCash proof and bill photo files of one past month to free up file storage, after a confirmation, keeping the payments, receipts and bills, never deleting the proof of a pending payment or a file of the current month, and logging the deletion.
 
 ## Non-functional requirements
 - NFR-001 Usability: The system shall use a simple, intuitive interface that admins and tenants can operate without training.

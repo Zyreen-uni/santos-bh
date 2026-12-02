@@ -11,6 +11,7 @@ import { useAuth } from '@/lib/auth';
 import { checkProof, fetchMyPayments, historyDetails, submitProof, type MeterBill, type MyPayments, type ProofForm } from '@/lib/myPayments';
 import { balance, dayMonth, latestReceipt, monthYear, pendingProof, STATUS_LABEL, STATUS_TONE, todayPH, type Bill, type Payment } from '@/lib/payments';
 import { signedPhotoUrl } from '@/lib/utility';
+import { CLEARED_TEXT } from '@/lib/clearStorage';
 import { cn, peso } from '@/lib/utils';
 
 type Message = { title: string; text?: string; tone: 'ok' | 'bad' } | null;
@@ -27,7 +28,7 @@ function MeterCard({ meter, kind }: { meter: MeterBill; kind: 'room' | 'water' }
         ) : (
           <span className="flex items-center gap-1.5 text-[13px] text-muted">
             <ImageIcon size={16} aria-hidden />
-            {url.isError ? 'Photo not available' : 'Bill photo'}
+            {url.isError ? (url.error.message === CLEARED_TEXT ? 'Photo deleted to free up storage' : 'Photo not available') : 'Bill photo'}
           </span>
         )}
       </div>

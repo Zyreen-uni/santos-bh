@@ -859,6 +859,88 @@ export function backendCases(db, { as, denied, eq, ids, MONTH, saveBills, ROOMS,
         await denied(ids.owner, `select public.account_in_use($1)`, [ids.dina]);
       },
     },
+    // ---------------------------------------------------------------- 11. M31 clear storage
+    {
+      id: 'BE-IT-695', req: 'FR-040', module: 'M31', title: 'clear_months lists the past months that still have photo files, without the proof of a payment still Pending; owner only',
+      input: 'October bills saved with 3 bill photos (1,000 bytes each in Storage); Ben sends a GCash proof (500 bytes), Pending; the owner calls clear_months; the owner verifies it and calls again; Ben calls it.',
+      expected: 'October 2026: 0 proofs, 3 bill photos, 3,000 bytes; after the verify 1 proof, 3 bill photos, 3,500 bytes. Ben is refused.',
+      fn: async () => {
+        const b = await ganna();
+        for (const p of ['2026-10/101.jpg', '2026-10/201.jpg', '2026-10/rest.jpg']) await db.query(`insert into storage.objects (bucket_id, name, metadata) values ('utility-bills', $1, '{"size": 1000}')`, [p]);
+        await db.query(`insert into storage.objects (bucket_id, name, metadata) values ('proofs', $1, '{"size": 500}')`, [`${ids.ben}/oct.webp`]);
+        const pay = await benPays(b);
+        const months = async () => (await as(ids.owner, `select month::text, proofs, bill_photos, bytes from public.clear_months()`)).rows.map((r) => `${r.month} ${r.proofs} ${r.bill_photos} ${r.bytes}`).join('|');
+        eq(await months(), '2026-10-01 0 3 3000', 'pending proof left out');
+        await as(ids.owner, `select * from public.verify_payment($1, true)`, [pay]);
+        eq(await months(), '2026-10-01 1 3 3500', 'verified proof counted');
+        await denied(ids.ben, `select * from public.clear_months()`);
+      },
+    },
+    {
+      id: 'BE-IT-696', req: 'FR-040', module: 'M31', title: 'the current month and a file that is not in Storage are never offered for clearing',
+      input: 'October bills saved, only the rest house photo in Storage; utility bills of the current month (Manila) saved with its photos in Storage; the owner calls clear_months.',
+      expected: 'Only October 2026 with 1 bill photo; the current month is not listed.',
+      fn: async () => {
+        await ganna();
+        await db.query(`insert into storage.objects (bucket_id, name, metadata) values ('utility-bills', '2026-10/rest.jpg', '{"size": 1000}')`);
+        await as(ids.anna, `select public.save_utility_bills(date_trunc('month', now() at time zone 'Asia/Manila')::date, 900, 'now/rest.jpg', $1::jsonb)`,
+          [JSON.stringify([{ room_id: ids.r101, amount: 1200, photo_path: 'now/101.jpg' }])]);
+        for (const p of ['now/rest.jpg', 'now/101.jpg']) await db.query(`insert into storage.objects (bucket_id, name, metadata) values ('utility-bills', $1, '{"size": 1000}')`, [p]);
+        const rows = (await as(ids.owner, `select month::text, proofs, bill_photos from public.clear_months()`)).rows;
+        eq(rows.map((r) => `${r.month} ${r.proofs} ${r.bill_photos}`).join('|'), '2026-10-01 0 1', 'months');
+      },
+    },
+    {
+      id: 'BE-IT-697', req: 'FR-040', module: 'M31', title: 'files_to_clear gives the server the files of one month; nobody signed in can call it or clearable_files',
+      input: 'October bills saved with 2 photos in Storage; the service role calls files_to_clear(2026-10-15); the owner and Ben call files_to_clear and clearable_files.',
+      expected: 'The server gets the 2 paths with their month and size; the owner and Ben are refused both.',
+      fn: async () => {
+        await ganna();
+        for (const p of ['2026-10/101.jpg', '2026-10/rest.jpg']) await db.query(`insert into storage.objects (bucket_id, name, metadata) values ('utility-bills', $1, '{"size": 700}')`, [p]);
+        const rows = (await as('server', `select bucket_id, path, month::text, bytes from public.files_to_clear('2026-10-15')`)).rows;
+        eq(rows.map((r) => `${r.bucket_id} ${r.path} ${r.month} ${r.bytes}`).join('|'), 'utility-bills 2026-10/101.jpg 2026-10-01 700|utility-bills 2026-10/rest.jpg 2026-10-01 700', 'files');
+        for (const who of [ids.owner, ids.ben]) {
+          await denied(who, `select * from public.files_to_clear('2026-10-01')`);
+          await denied(who, `select * from public.clearable_files()`);
+        }
+      },
+    },
+    {
+      id: 'BE-IT-698', req: 'FR-040', module: 'M31', title: 'a cleared file is no longer offered, and cleared_files shows each user only the files they could open',
+      input: 'Two October bill photos and the verified proofs of Ben and Anna in Storage; the server lists the 101 photo and both proofs in cleared_files; the owner calls clear_months; Ben, Anna and the owner read cleared_files; Ben inserts a row.',
+      expected: 'clear_months shows 0 proofs and 1 bill photo. The owner sees 3 rows, Ben sees the bill photo and his own proof (2), Anna the bill photo and her proof (2). The insert by Ben is refused.',
+      fn: async () => {
+        await ganna();
+        for (const p of ['2026-10/101.jpg', '2026-10/rest.jpg']) await db.query(`insert into storage.objects (bucket_id, name, metadata) values ('utility-bills', $1, '{"size": 100}')`, [p]);
+        for (const n of ['ben', 'anna']) {
+          const path = `${ids[n]}/oct.webp`;
+          await db.query(`insert into storage.objects (bucket_id, name, metadata) values ('proofs', $1, '{"size": 100}')`, [path]);
+          const pid = (await as(ids[n], `insert into public.payments (bill_id, amount, method, reference_no, proof_path) values ($1, 100, 'gcash', '1', $2) returning payment_id`, [(await bill(n)).bill_id, path])).rows[0].payment_id;
+          await as(ids.owner, `select * from public.verify_payment($1, true)`, [pid]);
+        }
+        await as('server', `insert into public.cleared_files (bucket_id, path, month, bytes) values ('utility-bills', '2026-10/101.jpg', '2026-10-01', 100), ('proofs', $1, '2026-10-01', 100), ('proofs', $2, '2026-10-01', 100)`,
+          [`${ids.ben}/oct.webp`, `${ids.anna}/oct.webp`]);
+        const m = (await as(ids.owner, `select proofs, bill_photos from public.clear_months()`)).rows;
+        eq(m.map((r) => `${r.proofs} ${r.bill_photos}`).join('|'), '0 1', 'left to clear');
+        eq((await as(ids.owner, `select * from public.cleared_files`)).rowCount, 3, 'owner');
+        eq((await as(ids.ben, `select path from public.cleared_files order by path`)).rows.map((r) => r.path).join('|'), ['2026-10/101.jpg', `${ids.ben}/oct.webp`].sort().join('|'), 'ben');
+        eq((await as(ids.anna, `select * from public.cleared_files`)).rowCount, 2, 'anna');
+        await denied(ids.ben, `insert into public.cleared_files (bucket_id, path, month) values ('proofs', 'x/y.webp', '2026-10-01')`);
+      },
+    },
+    {
+      id: 'BE-IT-699', req: 'FR-040', module: 'M31', title: 'the monthly shrink job skips a photo that Clear Storage deleted',
+      input: 'A GCash proof from 13 months ago; photos_due_for_shrink; then list it in cleared_files; photos_due_for_shrink again.',
+      expected: 'First the proof is due; after it is cleared it is not.',
+      fn: async () => {
+        const b = await ganna();
+        await db.query(`insert into public.payments (bill_id, amount, method, reference_no, proof_path, created_at) values ($1, 10, 'gcash', '1', 'old/p.webp', now() - interval '13 months')`, [b.bill_id]);
+        const due = async () => (await as('server', `select path from public.photos_due_for_shrink(12, 200)`)).rows.map((r) => r.path).includes('old/p.webp');
+        eq(await due(), true, 'due');
+        await as('server', `insert into public.cleared_files (bucket_id, path, month) values ('proofs', 'old/p.webp', '2025-10-01')`);
+        eq(await due(), false, 'skipped');
+      },
+    },
     // ---------------------------------------------------------------- 9. M26 forgot password with an email code
     {
       id: 'BE-IT-681', req: 'FR-036', module: 'M26', title: 'reset_target finds the account and its email from a username or an email, for tenants and the owner',

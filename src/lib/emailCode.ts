@@ -13,14 +13,26 @@ export async function postAccount(url: string, body: unknown): Promise<{ ok: boo
   }
 }
 
-// Seconds left before "Resend code" works again.
+// Seconds left before "Resend code" works again. Counted from the clock, not by adding up timer ticks: a busy or
+// sleeping phone delays timers, and the server allows the next code after 60 real seconds.
+export const secondsLeft = (deadline: number, now: number) => Math.max(0, Math.ceil((deadline - now) / 1000));
+
 export function useCountdown(): [number, (seconds: number) => void] {
+  const [deadline, setDeadline] = useState(0);
   const [left, setLeft] = useState(0);
   useEffect(() => {
-    if (left <= 0) return;
-    const t = setTimeout(() => setLeft((s) => s - 1), 1000);
-    return () => clearTimeout(t);
-  }, [left]);
-  const start = useCallback((seconds: number) => setLeft(Math.max(0, Math.ceil(seconds))), []);
+    if (deadline <= Date.now()) return;
+    const t = setInterval(() => {
+      const s = secondsLeft(deadline, Date.now());
+      setLeft(s);
+      if (s === 0) clearInterval(t);
+    }, 250);
+    return () => clearInterval(t);
+  }, [deadline]);
+  const start = useCallback((seconds: number) => {
+    const end = Date.now() + Math.max(0, seconds) * 1000;
+    setDeadline(end);
+    setLeft(secondsLeft(end, Date.now()));
+  }, []);
   return [left, start];
 }

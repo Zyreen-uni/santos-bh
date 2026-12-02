@@ -9216,7 +9216,7 @@
   "module": "M22",
   "description": "the daily backup covers every table of the database, read in primary key order",
   "input": "Compare the backup's table list and keys (lib/backup.ts) with the tables and primary keys of the public schema.",
-  "expected": "The same 16 tables and the same keys; a new table that is not backed up fails this test.",
+  "expected": "The same 17 tables and the same keys; a new table that is not backed up fails this test.",
   "file": "tests/db/restore.mjs"
  },
  {
@@ -9226,7 +9226,7 @@
   "module": "M22",
   "description": "a backup of the seeded database loads into an empty database with every row as it was",
   "input": "Back up the seeded local database through the real backup code (the API with the service role), empty every app table, then restore the file.",
-  "expected": "The file has every row of every table; after the restore each of the 16 tables has the same rows, compared by value as Postgres compares them (a number inside a history log's details may come back as 810 where the database wrote 810.00).",
+  "expected": "The file has every row of every table; after the restore each of the 17 tables has the same rows, compared by value as Postgres compares them (a number inside a history log's details may come back as 810 where the database wrote 810.00).",
   "file": "tests/db/restore.mjs"
  },
  {
@@ -9568,5 +9568,75 @@
   "input": "DINA has nothing; give DINA a concern; take it back; give DINA an ended room stay. As the owner call account_in_use.",
   "expected": "false; true (false again once the concern is taken back); true. The direct call by the owner is refused.",
   "file": "tests/db/backend.mjs"
+ },
+ {
+  "id": "BE-IT-695",
+  "level": "Integration",
+  "requirement": "FR-040",
+  "module": "M31",
+  "description": "clear_months lists the past months that still have photo files, without the proof of a payment still Pending; owner only",
+  "input": "October bills saved with 3 bill photos (1,000 bytes each in Storage); Ben sends a GCash proof (500 bytes), Pending; the owner calls clear_months; the owner verifies it and calls again; Ben calls it.",
+  "expected": "October 2026: 0 proofs, 3 bill photos, 3,000 bytes; after the verify 1 proof, 3 bill photos, 3,500 bytes. Ben is refused.",
+  "file": "tests/db/backend.mjs"
+ },
+ {
+  "id": "BE-IT-696",
+  "level": "Integration",
+  "requirement": "FR-040",
+  "module": "M31",
+  "description": "the current month and a file that is not in Storage are never offered for clearing",
+  "input": "October bills saved, only the rest house photo in Storage; utility bills of the current month (Manila) saved with its photos in Storage; the owner calls clear_months.",
+  "expected": "Only October 2026 with 1 bill photo; the current month is not listed.",
+  "file": "tests/db/backend.mjs"
+ },
+ {
+  "id": "BE-IT-697",
+  "level": "Integration",
+  "requirement": "FR-040",
+  "module": "M31",
+  "description": "files_to_clear gives the server the files of one month; nobody signed in can call it or clearable_files",
+  "input": "October bills saved with 2 photos in Storage; the service role calls files_to_clear(2026-10-15); the owner and Ben call files_to_clear and clearable_files.",
+  "expected": "The server gets the 2 paths with their month and size; the owner and Ben are refused both.",
+  "file": "tests/db/backend.mjs"
+ },
+ {
+  "id": "BE-IT-698",
+  "level": "Integration",
+  "requirement": "FR-040",
+  "module": "M31",
+  "description": "a cleared file is no longer offered, and cleared_files shows each user only the files they could open",
+  "input": "Two October bill photos and the verified proofs of Ben and Anna in Storage; the server lists the 101 photo and both proofs in cleared_files; the owner calls clear_months; Ben, Anna and the owner read cleared_files; Ben inserts a row.",
+  "expected": "clear_months shows 0 proofs and 1 bill photo. The owner sees 3 rows, Ben sees the bill photo and his own proof (2), Anna the bill photo and her proof (2). The insert by Ben is refused.",
+  "file": "tests/db/backend.mjs"
+ },
+ {
+  "id": "BE-IT-699",
+  "level": "Integration",
+  "requirement": "FR-040",
+  "module": "M31",
+  "description": "the monthly shrink job skips a photo that Clear Storage deleted",
+  "input": "A GCash proof from 13 months ago; photos_due_for_shrink; then list it in cleared_files; photos_due_for_shrink again.",
+  "expected": "First the proof is due; after it is cleared it is not.",
+  "file": "tests/db/backend.mjs"
+ },
+ {
+  "id": "BE-IT-700",
+  "level": "Integration",
+  "requirement": "FR-040",
+  "module": "M31",
+  "description": "api/admin/storage deletes the photo files of one past month, lists them as cleared and writes one history row; the records stay",
+  "input": "A January 2020 rest house bill with its photo in Storage. As a tenant, then as the owner: POST { month: 2020-01 }; then 2020-01 again, the current month and \"2020-13\".",
+  "expected": "Tenant 403. Owner 200 with 0 proofs and 1 bill photo; the file is gone from Storage; cleared_files has it; the bill row is still there; one storage_files delete row in the history logs. Again: 404; current month and a bad month: 400.",
+  "file": "tests/db/api.mjs"
+ },
+ {
+  "id": "BE-IT-701",
+  "level": "Integration",
+  "requirement": "FR-039",
+  "module": "M30",
+  "description": "api/admin/backups lists the backups newest first, downloads one as saved, and checks every table against the database",
+  "input": "Two backups in a backup folder: 2020-01-02 made now by the real backup code, 2020-01-01 the same without \"rooms\". As a tenant, then the owner: list; download 2020-01-02; check both; download 2019-12-31; check a bad day.",
+  "expected": "Tenant 403. List: 2020-01-02 then 2020-01-01 with their sizes. Download: the same text as the file. Check 2020-01-02: ok, every table with the same rows as now. Check 2020-01-01: not ok, \"rooms\" missing. Unknown day 404, bad day 400.",
+  "file": "tests/db/api.mjs"
  }
 ]

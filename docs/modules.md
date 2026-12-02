@@ -305,3 +305,26 @@ SettingsPage, tests.
   Delete Permanently removes the login and its record in one step ("Delete this account permanently?",
   "Account Deleted Permanently"); an account with a room, bills, payments, concerns or messages is refused.
 - Checks: db BE-IT-690 to 694; unit tests/unit/manageAccounts.test.ts; e2e e2e/m29-manage-accounts.spec.ts.
+
+## M30 Backups in Settings (FR-039, NFR-005)
+Asked by the human on 2026-11-24: TC-NFR-15 and 16 must be tested in the app only. Scope: lib/backupStore.ts,
+api/admin/backups.ts, api/cron/backup.ts, src/lib/backups.ts, src/components/Backups.tsx, SettingsPage, tests.
+- Settings > Backups opens one popup: the backups newest first (day, time saved in Manila, size), each with Download
+  and Check. "No backups yet. The first one is made at 2 AM." when there are none.
+- Download saves santos-bh-<day>.json as it was made. Check: "Backup OK." or "Backup Incomplete.", then a table of
+  every backed-up table with its rows in the backup and now (Same, Changed or Missing).
+- Backups live in Vercel Blob on the live site and in the folder BACKUP_DIR on this computer (npm run seed writes
+  .backups-local), so dev and the tests need no Vercel account. Owner only (api/admin/backups.ts).
+- Checks: unit (store in a folder, words), api BE-IT-701, e2e m30-backups (list, check, changed, download, empty,
+  tenant refused) on the 3 widths.
+
+## M31 Clear Storage on the Dashboard (FR-040)
+Asked by the human on 2026-11-24. Scope: migration 20261124000000_clear_storage.sql, api/admin/storage.ts,
+src/lib/clearStorage.ts, src/components/ClearStorage.tsx, AdminDashboard, photo viewers, logs, tests.
+- Storage Used card: "Clear Storage" opens a popup with the past months that still have files ("12 GCash proofs,
+  5 bill photos, 2.1 MB"). Pick one, Delete Files, "Delete these files?" (Yes, Delete / Cancel), then "Files Deleted"
+  with the space freed.
+- Only the picture files go; payments, receipts and bills stay. Opening a deleted photo says it was deleted to free
+  up storage. One history row "Photo files, <month>". The monthly shrink job skips cleared files.
+- Never the current month (Manila) and never the proof of a Pending payment.
+- Checks: db BE-IT-695 to 699, api BE-IT-700, unit words, e2e m31-clear-storage on the 3 widths.

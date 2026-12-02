@@ -13,12 +13,12 @@ export function restoreCases() {
     {
       id: 'BE-IT-659', req: 'NFR-005', module: 'M22', title: 'the daily backup covers every table of the database, read in primary key order',
       input: 'Compare the backup\'s table list and keys (lib/backup.ts) with the tables and primary keys of the public schema.',
-      expected: 'The same 16 tables and the same keys; a new table that is not backed up fails this test.',
+      expected: 'The same 17 tables and the same keys; a new table that is not backed up fails this test.',
     },
     {
       id: 'BE-IT-660', req: 'NFR-005', module: 'M22', title: 'a backup of the seeded database loads into an empty database with every row as it was',
       input: 'Back up the seeded local database through the real backup code (the API with the service role), empty every app table, then restore the file.',
-      expected: 'The file has every row of every table; after the restore each of the 16 tables has the same rows, compared by value as Postgres compares them (a number inside a history log\'s details may come back as 810 where the database wrote 810.00).',
+      expected: 'The file has every row of every table; after the restore each of the 17 tables has the same rows, compared by value as Postgres compares them (a number inside a history log\'s details may come back as 810 where the database wrote 810.00).',
     },
     {
       id: 'BE-IT-661', req: 'NFR-005', module: 'M22', title: 'after a restore the ID counters and receipt numbers continue and the history log works again',

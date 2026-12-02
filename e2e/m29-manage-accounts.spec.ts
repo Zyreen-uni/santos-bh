@@ -103,7 +103,7 @@ test('Edit changes the Tenant Manager and the Status; an inactive manager is "In
   await edit.getByLabel('Status').selectOption('active');
   await edit.getByRole('button', { name: 'Save' }).click();
   await ok(page, 'Account Updated');
-  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await page.getByPlaceholder('Search name or username').fill('');
   await expect(accountRow(page, 'Luis Cruz')).toContainText('Manager');
   await expect(accountRow(page, 'Maria Reyes')).not.toContainText('Manager');
@@ -114,7 +114,7 @@ test('Edit changes the Tenant Manager and the Status; an inactive manager is "In
   await edit.getByLabel('Tenant Manager').selectOption('yes');
   await edit.getByRole('button', { name: 'Save' }).click();
   await ok(page, 'Account Updated');
-  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await select(page, 'Luis Cruz');
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await edit.getByLabel('Status').selectOption('inactive');

@@ -1,7 +1,8 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarDays, ChevronRight, KeyRound, Mail, Smartphone, Users } from 'lucide-react';
+import { CalendarDays, ChevronRight, DatabaseBackup, KeyRound, Mail, Smartphone, Users } from 'lucide-react';
 import { ChangePasswordDialog } from '@/components/ChangePassword';
+import { BackupsDialog } from '@/components/Backups';
 import { ManageAccountsDialog } from '@/components/ManageAccounts';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { btn } from '@/components/ui/buttons';
@@ -244,7 +245,7 @@ function OwnerEmailDialog({ data, onClose, onDone }: { data: SettingsData; onClo
 // Settings (FR-022). Flowchart page 7, design Set-C.
 export default function SettingsPage() {
   const settings = useQuery({ queryKey: ['settings'], queryFn: fetchSettings });
-  const [open, setOpen] = useState<'rent' | 'due' | 'gcash' | 'email' | 'password' | 'accounts' | null>(null);
+  const [open, setOpen] = useState<'rent' | 'due' | 'gcash' | 'email' | 'password' | 'accounts' | 'backups' | null>(null);
   const [message, setMessage] = useState<Message>(null);
   const done = (m: Message) => {
     setOpen(null);
@@ -309,7 +310,18 @@ export default function SettingsPage() {
           onClick={() => setOpen('accounts')}
         />
       </section>
+      {/* M30 (FR-039): the daily backups, with Download and Check. */}
+      <section aria-label="Backups" className="mt-4 w-full max-w-[640px] rounded-[26px] bg-card px-[22px] py-2 max-md:rounded-card max-md:px-4 max-md:py-1">
+        <SettingRow
+          icon={<DatabaseBackup size={20} />}
+          iconClass="bg-soft-blue text-navy"
+          title="Backups"
+          value="Daily copy at 2 AM. Download or check a backup"
+          onClick={() => setOpen('backups')}
+        />
+      </section>
       {open === 'accounts' && <ManageAccountsDialog onClose={() => setOpen(null)} />}
+      {open === 'backups' && <BackupsDialog onClose={() => setOpen(null)} />}
       {open === 'rent' && settings.data && <RentDialog data={settings.data} onClose={() => setOpen(null)} onDone={done} />}
       {open === 'due' && settings.data && <DueDayDialog data={settings.data} onClose={() => setOpen(null)} onDone={done} />}
       {open === 'gcash' && settings.data && <GcashDialog data={settings.data} onClose={() => setOpen(null)} onDone={done} />}

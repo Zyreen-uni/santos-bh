@@ -1,7 +1,8 @@
 # Notes
 
-Current module: none (M29 done). Live: migration 20261123000000_manage_accounts.sql still to apply.
-Last green test count: 1316 (272 unit, 657 db, 387 e2e)
+Current module: none (M0 to M31 done). Live: the M29 and M31 migrations are on the cloud (2026-12-01); push and
+redeploy still needed for M30 and M31.
+Last green test count: 1358 (280 unit, 664 db, 414 e2e incl. 3 seed steps)
 Open problems: none (the red verify of 2026-10-29 is fixed, see "M21 status")
 
 ## Local setup facts (read after a context reset)
@@ -465,3 +466,20 @@ Open problems: none (the red verify of 2026-10-29 is fixed, see "M21 status")
 - M29 done 2026-11-23: Manage Accounts in Settings (list, search, Edit status and manager, Delete = inactive with
   Restore, Delete Permanently for no history). 272 unit, 657 db, 387 e2e. Review PASS. QA cases TC-SET-20 to 35 added to
   Downloads	estcase\Test Case-Revision all.xlsx (human, 2026-11-23).
+
+## M30 and M31 plan (2026-11-24, Backups in Settings, Clear Storage)
+- M30: lib/backupStore.ts puts the backup files in Vercel Blob, or in BACKUP_DIR when set (local only; never set on
+  Vercel). The cron job uses it too. api/admin/backups.ts (owner): list, download (the file as JSON text), check
+  (rows per table in the file and now). Settings > Backups popup. A download goes through the function, so a backup
+  over about 4 MB would hit the Vercel response limit; today's file is about 0.3 MB.
+- M31: cleared_files (new table, also in the backup list, so 17 tables), clearable_files(), clear_months() for the
+  owner, files_to_clear() for the server; photos_due_for_shrink skips cleared files. api/admin/storage.ts deletes
+  through the Storage API (direct deletes on storage.objects are blocked) and logs one storage_files row.
+- The e2e for M31 depends on the sample data being in a past month (October 2026) and today being later.
+- 2026-11-24: the Resend code wait (src/lib/emailCode.ts) now counts from the clock. Chained 1 s timers fell behind on a
+  busy machine (verify: the tablet m25 resend test saw 34 s left after 65 s). Test: tests/unit/emailCode.test.ts.
+- M30 and M31 done 2026-12-02: Settings > Backups (list, Download, Check against the database; Blob or BACKUP_DIR) and
+  Dashboard > Clear Storage (delete the proof and bill photo files of a past month; cleared_files, 17 backup tables).
+  280 unit, 664 db, 414 e2e (phone part run on its own after a low-memory stop, then the one register test again after
+  a reseed). Reviews PASS. Open notes: Download sends the whole file in one response (Vercel limit about 4.5 MB, file
+  about 0.3 MB now); no e2e for the "Missing" chip (BE-IT-701 covers it).

@@ -1,5 +1,10 @@
 # Paper changes (for the human)
 
+Done on 2026-11-24 for M18 to M31: an updated copy of the paper, the SRS and user stories, the use case diagram, the
+DFDs (new Level 2 3.0 page), the top-down chart, the flowcharts (8 new pages: 1A, 2A, 4A, 7A to 7D, 13A), the one-page
+flowchart, the ERD, the architecture diagram and document, and the full schema SQL is in the human's folder
+newSantosFull-updated (the originals are untouched). FR-034 to FR-040 are listed in docs/requirements.md.
+
 The live app now does more than the paper (docs/reference/paper/SantosBoardingHouse-revised-preview.pdf) describes.
 This is the list of edits that make the paper, docs/requirements.md, docs/REQUIREMENTS-MATRIX.md and the app match.
 Every item was checked against the code and the migrations on 2026-10-29.

@@ -10,7 +10,7 @@ export const KEYS: Record<string, string[]> = {
   room_assignments: ['assignment_id'], billing_settings: ['setting_id'], tenant_manager: ['setting_id'],
   utility_bills: ['utility_bill_id'], monthly_bills: ['bill_id'], payments: ['payment_id'], receipts: ['receipt_id'],
   concerns: ['concern_id'], concern_messages: ['message_id'], announcements: ['announcement_id'],
-  activity_logs: ['log_id'], archived_photos: ['bucket_id', 'path'],
+  activity_logs: ['log_id'], archived_photos: ['bucket_id', 'path'], cleared_files: ['bucket_id', 'path'],
 };
 export const TABLES = Object.keys(KEYS);
 

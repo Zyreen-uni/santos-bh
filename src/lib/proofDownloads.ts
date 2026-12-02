@@ -1,5 +1,6 @@
 // The owner's Download buttons on the Payments page.
 // File names look like 2026-10_Room-101_Juan-Dela-Cruz_OR-000001.webp
+import { photoError } from '@/lib/clearStorage';
 import JSZip from 'jszip';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
@@ -28,7 +29,7 @@ function saveFile(blob: Blob, fileName: string) {
 // "Download" on one payment row.
 export async function downloadProof(supabase: SupabaseClient, proof: ProofFile) {
   const { data, error } = await supabase.storage.from('proofs').download(proof.proof_path);
-  if (error) throw error;
+  if (error) throw await photoError('proofs', proof.proof_path, error);
   saveFile(data, proof.file_name);
 }
 

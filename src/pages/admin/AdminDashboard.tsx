@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { TriangleAlert } from 'lucide-react';
@@ -5,6 +6,8 @@ import { AnimatedGroup } from '@/components/motion-primitives/animated-group';
 import { AnimatedNumber } from '@/components/motion-primitives/animated-number';
 import { PageHeader, longDate } from '@/components/layout/PageHeader';
 import { Chip } from '@/components/ui/Chip';
+import { btn } from '@/components/ui/buttons';
+import { ClearStorageDialog } from '@/components/ClearStorage';
 import { CONCERN_STATUS, shortDay } from '@/lib/concerns';
 import { fetchDashboard, WARN_AT } from '@/lib/dashboard';
 import { cn } from '@/lib/utils';
@@ -32,6 +35,7 @@ function Tile({ label, value, tone }: { label: string; value: number; tone?: 'wa
 export default function AdminDashboard() {
   const query = useQuery({ queryKey: ['dashboard'], queryFn: fetchDashboard });
   const d = query.data;
+  const [clearing, setClearing] = useState(false);
   return (
     <>
       <PageHeader title="Dashboard" subtitle={longDate()} />
@@ -78,6 +82,10 @@ export default function AdminDashboard() {
                   <h2 id="storage-used" className="m-0 text-[19px] font-bold text-navy max-md:text-[17px]">
                     Storage Used
                   </h2>
+                  {/* M31 (FR-040): delete a past month's photo files by hand. */}
+                  <button type="button" className={cn(btn.card, 'px-3 py-1.5')} onClick={() => setClearing(true)}>
+                    Clear Storage
+                  </button>
                 </div>
                 <span className={cn('inline-flex text-[26px] font-extrabold max-md:text-lg', d.storage.warn && 'text-bad')}>
                   <AnimatedNumber value={d.storage.percent} />%
@@ -111,6 +119,7 @@ export default function AdminDashboard() {
           </div>
         </div>
       )}
+      {clearing && <ClearStorageDialog onClose={() => setClearing(false)} />}
     </>
   );
 }

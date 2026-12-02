@@ -47,6 +47,8 @@ extra.mjs: the module checks, named by module), e2e tests in e2e.
 | FR-036 | Forgot Password: a 6-digit code to the account's email (asked by username or email), then a new password; same answer for unknown or inactive accounts; logged without the password | M26 | e2e/m26-forgot-password.spec.ts; tests/unit/ForgotPasswordPage.test.tsx; tests/db/backend.mjs (BE-IT-681, 682); tests/db/api.mjs (BE-IT-683, 684) | Pass |
 | FR-037 | Add Tenant only from registered accounts (no owner-made records or logins); no two active tenants share a full name, email or contact number | M27 | e2e/m03-tenants.spec.ts; tests/unit/tenants.test.ts; tests/unit/utils.test.ts; tests/unit/backendRegister.test.ts; tests/db/extra.mjs (BE-IT-065); tests/db/backend.mjs (BE-IT-139, 685 to 687); tests/db/api.mjs (BE-IT-688, 689) | Pass |
 | FR-038 | Manage Accounts in Settings: list, search, select, Edit (Status, Tenant Manager), Delete (inactive, Restore), Delete Permanently (no history only) | M29 | e2e/m29-manage-accounts.spec.ts; tests/unit/manageAccounts.test.ts; tests/db/backend.mjs (BE-IT-690 to 694) | Pass |
+| FR-039 | Backups in Settings: the daily backups newest first (day, time, size), Download, Check (every table, rows in the backup and now) | M30 | e2e/m30-backups.spec.ts; tests/unit/backupsAndStorage.test.ts; tests/unit/crons.test.ts; tests/db/api.mjs (BE-IT-701) | Pass |
+| FR-040 | Clear Storage on the Dashboard: pick a past month, delete its GCash proof and bill photo files after a confirmation; records stay; no pending proofs, no current month; logged | M31 | e2e/m31-clear-storage.spec.ts; tests/unit/backupsAndStorage.test.ts; tests/db/backend.mjs (BE-IT-695 to 699); tests/db/api.mjs (BE-IT-700) | Pass |
 
 ## Non-functional requirements
 

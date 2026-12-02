@@ -3,10 +3,11 @@
 // bill from day 1, FR-027), then marks unpaid bills past their due date as Overdue (refresh_overdue), so the saved
 // status and the history logs are right. Then copies every table to one JSON file in Vercel Blob, outside Supabase. The free
 // Supabase plan has no automatic backups, and the daily request also keeps the project from pausing.
-// Keeps the last 30 daily files plus the file from the 1st of each month.
-import { put, list, del } from '@vercel/blob';
+// Keeps the last 30 daily files plus the file from the 1st of each month. The owner lists, downloads and checks them
+// in Settings > Backups (M30). Where they are saved: lib/backupStore.ts.
 import { admin } from '../../lib/supabaseAdmin.js';
 import { dumpTables } from '../../lib/backup.js';
+import { deleteBackups, listBackups, saveBackup } from '../../lib/backupStore.js';
 import { backupDay, cronAllowed, dayPH, keepBackup } from '../../lib/cron.js';
 import type { ApiRequest, ApiResponse } from '../../lib/http.js';
 
@@ -25,20 +26,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
   const { dump, error } = await dumpTables(admin());
   if (error) return res.status(500).json({ error });
-  const blob = await put(`backups/santos-bh-${today}.json`, JSON.stringify(dump), {
-    access: 'private', contentType: 'application/json', allowOverwrite: true,
-  });
+  const blob = await saveBackup(`backups/santos-bh-${today}.json`, JSON.stringify(dump));
 
   const old: string[] = [];
-  let cursor: string | undefined;
-  do {
-    const page = await list({ prefix: 'backups/', cursor });
-    for (const b of page.blobs) {
-      const day = backupDay(b.pathname);
-      if (day && !keepBackup(day, today)) old.push(b.url);
-    }
-    cursor = page.hasMore ? page.cursor : undefined;
-  } while (cursor);
-  if (old.length) await del(old);
+  for (const b of await listBackups()) {
+    const day = backupDay(b.pathname);
+    if (day && !keepBackup(day, today)) old.push(b.url);
+  }
+  await deleteBackups(old);
   res.status(200).json({ saved: blob.pathname, removed: old.length, bills: bills.data, overdue: overdue.data });
 }

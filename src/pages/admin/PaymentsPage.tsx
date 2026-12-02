@@ -18,6 +18,7 @@ import { ReceiptDialog } from '@/components/Receipt';
 import { downloadMonthProofs, downloadProof, fetchProofFiles, zipName } from '@/lib/proofDownloads';
 import { supabase } from '@/lib/supabase';
 import { cn, peso } from '@/lib/utils';
+import { photoError } from '@/lib/clearStorage';
 
 type Tab = 'all' | BillStatus;
 const TABS: { id: Tab; label: string }[] = [
@@ -38,7 +39,7 @@ type Dialog =
 
 const signedProof = async (path: string) => {
   const { data, error } = await supabase.storage.from('proofs').createSignedUrl(path, 3600);
-  if (error) throw error;
+  if (error) throw await photoError('proofs', path, error);
   return data.signedUrl;
 };
 
